@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.4
+
+- **A `task` wake kind reads "task updates".** The server will send `task`
+  where it sent `ticket`; both spellings read "3 task updates" and wake. An
+  older plugin shows the kind plainly ("3 task") and still wakes.
+- **The bundled hooks are rebuilt from the current shared source.** The
+  bundles had fallen behind the shared code they are built from, so this
+  release also carries earlier shared changes that were never rebuilt into
+  them. That is why each bundle changes by far more than the one line above.
+
+## 0.2.3
+
+- **Notices say "task updates".** The wake line reads "3 task updates" where
+  it read "3 ticket updates"; the notification kind the server sends is
+  unchanged.
+
 ## 0.2.2
 
 - **The start-up text no longer tells the agent to call `set_channel`.** That
