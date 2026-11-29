@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.2.5
+## 0.2.6
 
-- **An idle check holds up to 85 seconds, not 50.** The bundles are rebuilt from the shared source, whose `HOLD_SECONDS_MAX` follows the server's new cap; the request timeout stays the hold plus 15 s.
+- **An idle check holds up to 50 seconds again.** 0.2.5 asked the server for an 85 s hold. The server's 85 s hold and its skip list were rolled back after the p50/p95 gate missed, and a server that caps at 50 answers `400` to `wait=85`, which sent 0.2.5 to its polling fallback. The bundles are rebuilt from the shared source with `HOLD_SECONDS_MAX` back at 50; the request timeout stays the hold plus 15 s. 0.2.6 is the 0.2.4 behaviour under a new number: 0.2.5 was published, so its number is not reused.
 
 ## 0.2.4
 
