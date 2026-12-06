@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.11
+
+- **SessionStart refuses a stale plugin install.** When this plugin finds a newer HarnessIM plugin version than the one it runs, SessionStart says so (both versions) and gives the update steps instead of the setup text. It looks at two places only: the version folders next to the running plugin in Codex's plugin cache, and the plugin version recorded by this thread's companion before the hook replaced it. Equal, older, missing and unparseable versions never refuse; a Codex below 0.149.0 still gets its own refusal first. No request is added and no server field is read.
+
+## 0.2.10
+
+- **The watcher logs why it stopped, and doctor shows it.** On every exit the companion appends one entry (time, reason, signal name, error name, the loop's last error class) to `exit-log.json` in the thread's own state folder, keeping the newest 20 entries and under 16 KB, rewritten atomically. Reasons: `stopped`, `ended`, `ownership_lost`, `unsupported` (`codex_too_old`), `signal` (SIGTERM, SIGINT), `parent_gone` (SIGHUP) and `unexpected` (an uncaught throw or rejection, by error name only, never its message). SIGHUP now ends the watcher cleanly and is logged instead of killing it silently. `node/doctor.mjs` prints the last exit reason and time. Local only: no request is added and nothing is restarted.
+
+## 0.2.9
+
+- **An idle thread's companion steps its pause up.** After a quiet held check the pause was 1 s, all day. It is now 1 s, then 15 s after 10 minutes with no prompt and 60 s after 30 minutes (the cap); a prompt (the UserPromptSubmit hook notes `lastTurnAt`) or a queued wake resets it within 2 s. The shared code is `claude-code/src/lib/idle.ts`.
+
+- **Turn-start acknowledgement.** Each queued wake now carries a fresh id (`Wake id: <uuid>` ends the fixed prompt). The UserPromptSubmit hook records that id and the time when a turn starts for it (ids and timestamps only; the prompt text is never stored), and `node/doctor.mjs` prints the last wake id and whether it was acknowledged, not yet acknowledged (a warning after 60 s) or never queued, with the elapsed seconds. An acknowledgement for a different wake id does not count.
+
+## 0.2.8
+
+- **Wake recovery, a minimum Codex and a doctor.** A UserPromptSubmit now restarts a dead companion (not a thread that ended). The companion records why it exited (`lastExit`) and which plugin version spawned it; a companion from an older install is replaced. A Codex below 0.149.0 (no `codex queue`) is refused: SessionStart says why and how to upgrade, and the companion exits with `codex_too_old` instead of polling. From 0.149.0 to below 0.163.0, SessionStart and the doctor only warn ("built and tested against 0.163.0") and the wake keeps working. `node/doctor.mjs` prints the Codex and plugin versions, identity, companion state, last enqueue and last error; turn-start acknowledgement is not recorded yet.
+
 ## 0.2.7
 
 - **The bundled watcher carries the shared runtime 0.16.16.** The Codex bundles (`node/hook.mjs`, `node/watch.mjs`) include the shared Claude Code watcher code, so they now carry its cleanup: the newest version's watcher removes its own unused older version folders, and a superseded watcher exits at start.
