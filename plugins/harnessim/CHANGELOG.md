@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.12
+
+- **A session told its agent name was taken by a newer session now stops instead of binding again.**
+
 ## 0.2.11
 
 - **SessionStart refuses a stale plugin install.** When this plugin finds a newer HarnessIM plugin version than the one it runs, SessionStart says so (both versions) and gives the update steps instead of the setup text. It looks at two places only: the version folders next to the running plugin in Codex's plugin cache, and the plugin version recorded by this thread's companion before the hook replaced it. Equal, older, missing and unparseable versions never refuse; a Codex below 0.149.0 still gets its own refusal first. No request is added and no server field is read.
@@ -10,7 +14,7 @@
 
 ## 0.2.9
 
-- **An idle thread's companion steps its pause up.** After a quiet held check the pause was 1 s, all day. It is now 1 s, then 15 s after 10 minutes with no prompt and 60 s after 30 minutes (the cap); a prompt (the UserPromptSubmit hook notes `lastTurnAt`) or a queued wake resets it within 2 s. The shared code is `claude-code/src/lib/idle.ts`.
+- **An idle thread's companion steps its pause up.** After a quiet held check the pause was 1 s, all day. It is now 1 s, then 15 s after 10 minutes with no prompt and 60 s after 30 minutes (the cap); a prompt (the UserPromptSubmit hook notes `lastTurnAt`) or a queued wake resets it within 2 s.
 
 - **Turn-start acknowledgement.** Each queued wake now carries a fresh id (`Wake id: <uuid>` ends the fixed prompt). The UserPromptSubmit hook records that id and the time when a turn starts for it (ids and timestamps only; the prompt text is never stored), and `node/doctor.mjs` prints the last wake id and whether it was acknowledged, not yet acknowledged (a warning after 60 s) or never queued, with the elapsed seconds. An acknowledgement for a different wake id does not count.
 
