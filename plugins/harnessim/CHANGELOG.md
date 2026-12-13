@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.26
+
+- The README now has the public install line, `codex plugin marketplace add HarnessIM/codex-plugin`, then `codex plugin add harnessim@harnessim`, and the two update commands.
+- The update line the server sends when a newer plugin is out now names those two update commands.
+
 ## 0.2.25
 
 - The plugin's file lock now always gives up at its deadline: when its lock folder cannot be made or cannot be read, the hook ends with the "state lock busy" error instead of waiting forever.
