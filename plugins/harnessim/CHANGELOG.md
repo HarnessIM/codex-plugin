@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.14
+
+- Fixed: a watcher whose runtime record has no `pluginVersion`, or another one, is stopped (only the pid in the record, and only when its command line carries the record's nonce and the thread id) and replaced on the next start; `harnessim doctor` reports a version-less running watcher as stale.
+
 ## 0.2.13
 
 - **Rebuilt with Bun 1.4.5.** The bundles are regenerated from the source of this release; no behaviour changed.
