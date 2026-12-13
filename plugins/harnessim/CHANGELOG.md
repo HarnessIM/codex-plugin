@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.13
+
+- **Rebuilt with Bun 1.4.5.** The bundles are regenerated from the source of this release; no behaviour changed.
+
 ## 0.2.12
 
 - **A session told its agent name was taken by a newer session now stops instead of binding again.**
