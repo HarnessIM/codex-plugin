@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.21
+
+- Fixed: the wake prompt now passes identity per call: "Call check_notifications with identity: \"<name>\", and pass identity: \"<name>\" on every HarnessIM call in this turn", where the name is the one the thread saved at `set_identity` (a legal identity name passes through unchanged; any other saved name is sanitised like the Claude line's sender names). A woken Codex turn opens a fresh MCP session per call, so it could not read its message under the bound identity. A thread with no saved identity keeps the old sentence.
+- Fixed: a typed turn also carries one sentence from the prompt hook, `Pass identity: "<name>" on every HarnessIM call in this turn.`, only when the thread saved a live identity (none for a lost or unsaved one, and none on a wake turn, whose prompt already says it). A stopgap for a resumed Codex that loses its session identity between calls.
+
 ## 0.2.20
 
 - Fixed: a Codex thread reopened from the picker (`codex resume`) now sends its saved wake token when it connects, although its record still says it ended (Codex runs no SessionStart until the first turn). The server then moves the token to the thread's new MCP session, so the watcher is not told another session took the identity. For a thread that ended, the token is left out once the thread has been idle over 7 days (its last heartbeat or the mint, whichever is later), as the session it came from has lapsed by then; a thread that has not ended always sends it.
