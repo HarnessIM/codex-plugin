@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.28
+
+- On Windows, an npm install of Codex (only `codex.cmd` on PATH) is now found: the wake, the Codex version check and the sign-in check run it through `node`, with no shell and no `HARNESSIM_CODEX_BIN` setting.
+
 ## 0.2.27
 
 - The headers helper now also sends the install id, the OS and, when the computer is signed in, the host token, the same three the Claude Code plugin sends, so a reconnect is recognised the same way.
