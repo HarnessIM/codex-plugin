@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.17
+
+- Added: `node/ensure.mjs <thread uuid>` starts the thread's watcher through the plugin's own start path (same lock, live-pid and heartbeat checks) when the thread saved a live wake token, and prints one JSON line: `started`, `running` or `skipped:<reason>`. The HarnessIM host runs it for a Codex thread that is open in a running Codex but has no watcher, because Codex does not run SessionStart on `codex resume` until the first turn.
+
 ## 0.2.16
 
 - Fixed: a SessionEnd that arrives within 30 seconds of a watcher spawning (the previous Codex process closing after a restart or resume) no longer ends the new session's watcher.
