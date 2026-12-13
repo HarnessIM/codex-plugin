@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.22
+
+- Fixed: when the plugin's own MCP server `harnessim` is not signed in, or is hidden by a same-named `[mcp_servers.harnessim]` table in Codex's config (`enabled = false` there turns the plugin's server off too), the doctor and one start-of-session sentence now say so plainly, with the remedy: `codex mcp login harnessim`, or delete that table.
+- Fixed: while that server is not usable, a thread is no longer woken into a turn that cannot read; one notice per change says what to fix, and the waiting items wake the thread once the server works. The same unread items wake a thread at most once in five minutes, where an unread message used to wake it every minute.
+- Changed: when the plugin's server is signed in and not hidden, the wake prompt and the per-turn line say to use the plugin's HarnessIM tools rather than the apps connector's.
+- Changed: the notice for a hand-added HarnessIM server now says to delete its `[mcp_servers.<name>]` table, not to set `enabled = false`.
+
 ## 0.2.21
 
 - Fixed: the wake prompt now passes identity per call: "Call check_notifications with identity: \"<name>\", and pass identity: \"<name>\" on every HarnessIM call in this turn", where the name is the one the thread saved at `set_identity` (a legal identity name passes through unchanged; any other saved name is sanitised like the Claude line's sender names). A woken Codex turn opens a fresh MCP session per call, so it could not read its message under the bound identity. A thread with no saved identity keeps the old sentence.
