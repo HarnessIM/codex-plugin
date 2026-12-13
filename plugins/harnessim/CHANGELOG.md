@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.27
+
+- The headers helper now also sends the install id, the OS and, when the computer is signed in, the host token, the same three the Claude Code plugin sends, so a reconnect is recognised the same way.
+- The server now names a Codex session as Codex.
+
 ## 0.2.26
 
 - The README now has the public install line, `codex plugin marketplace add HarnessIM/codex-plugin`, then `codex plugin add harnessim@harnessim`, and the two update commands.
