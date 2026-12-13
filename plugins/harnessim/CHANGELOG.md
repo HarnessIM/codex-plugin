@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.15
+
+- Fixed: the watcher of a live session runs again after it stops.
+- Fixed: a refused wake (a 401, 403 or 404 answer) ends the wake token only when the answer carries the API's own error body; an error page from in front of the API is retried.
+- Fixed: an idle thread whose wake token was lost is told once, as a queued notice, on the first poll that sees the loss.
+
 ## 0.2.14
 
 - Fixed: a watcher whose runtime record has no `pluginVersion`, or another one, is stopped (only the pid in the record, and only when its command line carries the record's nonce and the thread id) and replaced on the next start; `harnessim doctor` reports a version-less running watcher as stale.
