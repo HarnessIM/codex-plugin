@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.24
+
+- A wake watcher that was told to stop now stops before its next check instead of asking the server once more and printing a line.
+
 ## 0.2.23
 
 - Fixed: the plugin now notices that its own MCP server is not providing tools in a thread when the agent used the apps connector's HarnessIM tools and none of the plugin's own in that thread, which Codex's server list cannot tell for this server (it reports `unknown`). The doctor, the start-of-session sentence and the one queued notice then say so and name `codex mcp login harnessim`.
