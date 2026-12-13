@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.30
+
+- `set_identity` now answers with a one-time wake claim instead of the wake token, and the hook trades the claim for the token with one request, so the token never reaches the model or a transcript.
+
 ## 0.2.28
 
 - On Windows, an npm install of Codex (only `codex.cmd` on PATH) is now found: the wake, the Codex version check and the sign-in check run it through `node`, with no shell and no `HARNESSIM_CODEX_BIN` setting.
