@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.16
+
+- Fixed: a SessionEnd that arrives within 30 seconds of a watcher spawning (the previous Codex process closing after a restart or resume) no longer ends the new session's watcher.
+- Fixed: a prompt starts the watcher of a thread whose record says it ended, and SessionStart and a prompt start a watcher only for a thread that saved a wake token.
+
 ## 0.2.15
 
 - Fixed: the watcher of a live session runs again after it stops.
