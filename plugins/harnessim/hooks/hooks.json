@@ -35,6 +35,18 @@
         ]
       }
     ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"process.argv[2]='permission-request';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','hook.mjs')).href)\"",
+            "timeout": 600,
+            "statusMessage": "Checking HarnessIM for an answer"
+          }
+        ]
+      }
+    ],
     "SessionEnd": [
       {
         "hooks": [

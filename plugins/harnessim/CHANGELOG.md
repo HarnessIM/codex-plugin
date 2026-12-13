@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.19
+
+- Fixed: the published plugin now includes `node/ensure.mjs` and `node/doctor.mjs`, which 0.2.17 and 0.2.18 left out, so the host can start the watcher of a resumed thread.
+
+## 0.2.18
+
+- Added: a `PermissionRequest` hook. A waiting approval prompt shows in HarnessIM, can be answered there with Allow once or Deny, and a tool of the plugin's own `harnessim` server is approved without a prompt as in the Claude plugin: `HARNESSIM_AUTO_APPROVE` `all` (the default), `reads` or `off`, stepping aside when the owner's Codex config asks for a prompt. Codex will ask the person to trust the changed hooks again: run `/hooks` after the update.
+
 ## 0.2.17
 
 - Added: `node/ensure.mjs <thread uuid>` starts the thread's watcher through the plugin's own start path (same lock, live-pid and heartbeat checks) when the thread saved a live wake token, and prints one JSON line: `started`, `running` or `skipped:<reason>`. The HarnessIM host runs it for a Codex thread that is open in a running Codex but has no watcher, because Codex does not run SessionStart on `codex resume` until the first turn.
