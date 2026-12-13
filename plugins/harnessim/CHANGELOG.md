@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.20
+
+- Fixed: a Codex thread reopened from the picker (`codex resume`) now sends its saved wake token when it connects, although its record still says it ended (Codex runs no SessionStart until the first turn). The server then moves the token to the thread's new MCP session, so the watcher is not told another session took the identity. For a thread that ended, the token is left out once the thread has been idle over 7 days (its last heartbeat or the mint, whichever is later), as the session it came from has lapsed by then; a thread that has not ended always sends it.
+
 ## 0.2.19
 
 - Fixed: the published plugin now includes `node/ensure.mjs` and `node/doctor.mjs`, which 0.2.17 and 0.2.18 left out, so the host can start the watcher of a resumed thread.
