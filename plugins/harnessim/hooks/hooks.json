@@ -33,6 +33,16 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "matcher": "^mcp__(codex_apps__)?harnessim(_[0-9a-f]{12})?__",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"process.argv[2]='post-tool-use';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','hook.mjs')).href)\"",
+            "timeout": 3
+          }
+        ]
       }
     ],
     "PermissionRequest": [

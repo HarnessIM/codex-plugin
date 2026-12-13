@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.23
+
+- Fixed: the plugin now notices that its own MCP server is not providing tools in a thread when the agent used the apps connector's HarnessIM tools and none of the plugin's own in that thread, which Codex's server list cannot tell for this server (it reports `unknown`). The doctor, the start-of-session sentence and the one queued notice then say so and name `codex mcp login harnessim`.
+- Fixed: while the plugin's server cannot be used, the start-of-session sentence, the queued notice and each typed turn tell the agent not to call `set_identity` or any other HarnessIM tool through the apps connector, because each such call opens a new session that takes its identity over and ends the thread's notifications.
+- Fixed: a thread whose watcher was started by an older plugin version is now picked up by the host and its watcher replaced, instead of the older one running on after an update.
+- Codex asks the person to trust the changed hooks again after this update: run `/hooks`.
+
 ## 0.2.22
 
 - Fixed: when the plugin's own MCP server `harnessim` is not signed in, or is hidden by a same-named `[mcp_servers.harnessim]` table in Codex's config (`enabled = false` there turns the plugin's server off too), the doctor and one start-of-session sentence now say so plainly, with the remedy: `codex mcp login harnessim`, or delete that table.
