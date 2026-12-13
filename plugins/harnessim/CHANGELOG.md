@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.25
+
+- The plugin's file lock now always gives up at its deadline: when its lock folder cannot be made or cannot be read, the hook ends with the "state lock busy" error instead of waiting forever.
+
 ## 0.2.24
 
 - A wake watcher that was told to stop now stops before its next check instead of asking the server once more and printing a line.
