@@ -6,7 +6,7 @@
           {
             "type": "command",
             "command": "node -e \"process.argv[2]='session-start';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','hook.mjs')).href)\"",
-            "timeout": 8,
+            "timeout": 30,
             "statusMessage": "Starting HarnessIM notifications"
           }
         ]
@@ -18,7 +18,7 @@
           {
             "type": "command",
             "command": "node -e \"process.argv[2]='prompt-submit';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','hook.mjs')).href)\"",
-            "timeout": 5
+            "timeout": 20
           }
         ]
       }
@@ -30,7 +30,7 @@
           {
             "type": "command",
             "command": "node -e \"process.argv[2]='post-set-identity';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','hook.mjs')).href)\"",
-            "timeout": 5
+            "timeout": 30
           }
         ]
       },
@@ -40,7 +40,7 @@
           {
             "type": "command",
             "command": "node -e \"process.argv[2]='post-tool-use';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','hook.mjs')).href)\"",
-            "timeout": 3
+            "timeout": 20
           }
         ]
       }
@@ -63,7 +63,7 @@
           {
             "type": "command",
             "command": "node -e \"process.argv[2]='session-end';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','hook.mjs')).href)\"",
-            "timeout": 3
+            "timeout": 15
           }
         ]
       }

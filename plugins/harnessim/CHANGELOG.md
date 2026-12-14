@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.34
+
+- Fixed: on Windows, Codex runs each hook through PowerShell, whose start counts against the hook's time limit, so on a busy PC the hook after `set_identity` was stopped before it saved the wake token and the thread was never woken. The hook time limits are longer (30 s after `set_identity` and at session start, 20 s on a prompt and after a tool call, 15 s at session end).
+- Codex asks the person to trust the changed hooks again after this update: run `/hooks`, then call `set_identity` again.
+
 ## 0.2.33
 
 - On Windows, the doctor command no longer crashes Node as it ends (`UV_HANDLE_CLOSING`): it finishes its work and lets the process end by itself instead of forcing the exit while a connection is still closing.
