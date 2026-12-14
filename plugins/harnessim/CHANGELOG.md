@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.31
+
+- Notices use the same words as the other HarnessIM plugins: the identity bind, the missing and refused wake token, and the two-servers warning.
+- The two-servers warning shows a server name in plain characters only.
+
 ## 0.2.30
 
 - `set_identity` now answers with a one-time wake claim instead of the wake token, and the hook trades the claim for the token with one request, so the token never reaches the model or a transcript.
