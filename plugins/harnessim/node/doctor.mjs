@@ -1,3 +1,11 @@
+var EXIT_GRACE_MS = 500;
+var ignore = () => {};
+function exitCleanly(code = 0, graceMs = EXIT_GRACE_MS) {
+  process.stdout.on("error", ignore);
+  process.exitCode = code;
+  setTimeout(() => process.exit(code), graceMs).unref();
+}
+
 import {
   chmodSync,
   existsSync,
@@ -552,7 +560,7 @@ class WakeClient {
   }
 }
 
-var VERSION = "0.16.36";
+var VERSION = "0.16.37";
 var PLUGIN_HEADER = "X-HarnessIM-Plugin";
 var PRUNE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 function loadDepsConfig(deps) {
@@ -988,7 +996,7 @@ import { homedir as homedir2 } from "node:os";
 import { join as join4 } from "node:path";
 import { copyFileSync, mkdirSync as mkdirSync2, renameSync as renameSync2 } from "node:fs";
 import { randomUUID as randomUUID3 } from "node:crypto";
-var VERSION2 = "0.2.32";
+var VERSION2 = "0.2.33";
 var CLIENT_VERSION = `codex/${VERSION2}`;
 var PLUGIN_TOOLS = "Use the HarnessIM plugin's tools (the `harnessim` MCP server), not the apps connector's HarnessIM tools.";
 var WAKE_LIMITS = "Read the relevant threads and reply only when useful and authorized by the user. Do not change the notification schedule.";
@@ -1603,4 +1611,4 @@ var report = diagnose({
 process.stdout.write(`${report.lines.join(`
 `)}
 `);
-process.exit(report.ok ? 0 : 1);
+exitCleanly(report.ok ? 0 : 1);

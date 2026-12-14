@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.33
+
+- On Windows, the doctor command no longer crashes Node as it ends (`UV_HANDLE_CLOSING`): it finishes its work and lets the process end by itself instead of forcing the exit while a connection is still closing.
+
 ## 0.2.32
 
 - The bind, resume and idle-wake notices use the same words as the other HarnessIM plugins: a bind says what is already waiting, a resume says the waiting summary and the read hint, and the idle wake is the waiting summary and the read hint followed by the identity to pass and this queued turn's limits.
