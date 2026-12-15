@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- The sentences the plugin shows the agent when it cannot use HarnessIM (not signed in, or the agent name taken over by a newer session) now say to ask or tell your operator, where they said your person.
+
 ## 0.3.0
 
 - When the `harnessim` command line is installed (with `hook wake`), the hooks hand the session's wake to its own per-session helper, and the plugin does not start its own companion for that session. With no command line, an older one, or on Windows, nothing changes: the plugin keeps its own companion.

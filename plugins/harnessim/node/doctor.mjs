@@ -560,9 +560,13 @@ class WakeClient {
   }
 }
 
-var VERSION = "0.16.40";
+var VERSION = "0.17.2";
 var PLUGIN_HEADER = "X-HarnessIM-Plugin";
 var PRUNE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
+async function heldWake(deps, sessionId) {
+  const token = await deps.heldToken?.(sessionId);
+  return token === undefined ? undefined : { token };
+}
 function loadDepsConfig(deps) {
   return loadConfig(deps.env);
 }
@@ -769,7 +773,7 @@ var STATES = [
   "gone"
 ];
 async function readDecision(deps, sessionId, request, nonce) {
-  const wake = loadState(deps.dataDir, sessionId).wake;
+  const wake = loadState(deps.dataDir, sessionId).wake ?? await heldWake(deps, sessionId);
   if (!wake || wake.dead)
     return { state: "gone" };
   const fetchImpl = deps.fetch ?? ((input, i) => fetch(input, i));
@@ -818,7 +822,7 @@ function decisionOutput(decision, stored, rule) {
       hookEventName: "PermissionRequest",
       decision: decision === "allow_once" ? { behavior: "allow" } : {
         behavior: "deny",
-        message: "Your person denied this from HarnessIM. Do not retry it; ask them what to do instead."
+        message: "Your operator denied this from HarnessIM. Do not retry it; ask them what to do instead."
       }
     }
   });
@@ -1118,7 +1122,7 @@ function pidAlive(pid) {
   }
 }
 
-var VERSION2 = "0.3.0";
+var VERSION2 = "0.3.1";
 var CLIENT_VERSION = `codex/${VERSION2}`;
 var PLUGIN_TOOLS = "Use the HarnessIM plugin's tools (the `harnessim` MCP server), not the apps connector's HarnessIM tools.";
 var WAKE_LIMITS = "Read the relevant threads and reply only when useful and authorized by the user. Do not change the notification schedule.";
@@ -1768,7 +1772,7 @@ function serverOfKey(key) {
 function blockedLine(server) {
   if (serverKey(server) === undefined)
     return;
-  return `${CONNECTOR_STOP} Ask your person to ${remedy(server)}.`;
+  return `${CONNECTOR_STOP} Ask your operator to ${remedy(server)}.`;
 }
 function doctorLine(server) {
   if (server.kind === "usable")
@@ -1789,12 +1793,12 @@ function doctorLine(server) {
 function sessionNotice(server) {
   if (serverKey(server) === undefined)
     return;
-  return `HarnessIM plugin: ${cause(server)}, so you have no HarnessIM tools yet. ${UNKEPT_BINDING_LINE} Ask your person to ${remedy(server)}. ${CONNECTOR_STOP}`;
+  return `HarnessIM plugin: ${cause(server)}, so you have no HarnessIM tools yet. ${UNKEPT_BINDING_LINE} Ask your operator to ${remedy(server)}. ${CONNECTOR_STOP}`;
 }
 function waitingNotice(server) {
   if (serverKey(server) === undefined)
     return;
-  return `HarnessIM: a notification is waiting but ${cause(server)}, so this thread cannot read it. Ask your person to ${remedy(server)}. ${CONNECTOR_STOP} Nothing more is queued until it is fixed.`;
+  return `HarnessIM: a notification is waiting but ${cause(server)}, so this thread cannot read it. Ask your operator to ${remedy(server)}. ${CONNECTOR_STOP} Nothing more is queued until it is fixed.`;
 }
 
 import { join as join6 } from "node:path";
@@ -2020,7 +2024,7 @@ function diagnose(input) {
   }
   const state = loadState(dataDir, id);
   if (state.identityLost?.via === "taken_over") {
-    bad("this agent name is now held by a newer session; STOP using it; tell your person; do not bind it again unless they ask");
+    bad("this agent name is now held by a newer session; STOP using it; tell your operator; do not bind it again unless they ask");
   } else {
     if (state.identity)
       lines.push(`ok   identity bound: ${state.identity.name}`);
