@@ -165,7 +165,7 @@ function appendExitLog(dataDir, id, entry) {
 }
 
 import { execFile } from "node:child_process";
-import { existsSync as existsSync5, readFileSync as readFileSync4 } from "node:fs";
+import { existsSync as existsSync5, readFileSync as readFileSync6 } from "node:fs";
 import { promisify } from "node:util";
 
 import { existsSync as existsSync2 } from "node:fs";
@@ -560,7 +560,7 @@ class WakeClient {
   }
 }
 
-var VERSION = "0.16.38";
+var VERSION = "0.16.40";
 var PLUGIN_HEADER = "X-HarnessIM-Plugin";
 var PRUNE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 function loadDepsConfig(deps) {
@@ -906,13 +906,15 @@ async function abandonOpen() {
     return;
   await post(pending.deps, pending.wake, { waiting: false }, CLEAR_BUDGET_MS);
 }
-async function permissionRequest(input, deps, id, sleep = realSleep) {
+async function permissionRequest(input, deps, id, sleep = realSleep, helperToken) {
   const tool = text(input.tool_name);
   if (autoApproves2(tool, deps.env, deps.home, deps.cwd))
     return decisionOutput("allow_once");
   if (tool === undefined)
     return "";
-  const wake = loadState(deps.dataDir, id).wake;
+  const saved = loadState(deps.dataDir, id).wake;
+  const held = saved ? undefined : await helperToken?.();
+  const wake = saved ?? (held ? { token: held } : undefined);
   if (!wake || wake.dead)
     return "";
   const budgetS = answerWaitSeconds(deps);
@@ -971,7 +973,7 @@ async function permissionRequest(input, deps, id, sleep = realSleep) {
   }
 }
 
-import { existsSync as existsSync4, readFileSync as readFileSync3 } from "node:fs";
+import { existsSync as existsSync4, readFileSync as readFileSync5 } from "node:fs";
 
 var NOT_WATCHING = "HarnessIM plugin: live notifications start once this session calls " + "set_identity on the harnessim MCP server — its answer carries this " + "session's wake token. No API key is needed.";
 var RECONNECT_FIRST = "reconnect the HarnessIM MCP server first if HarnessIM tools are missing";
@@ -993,10 +995,130 @@ function shownName(name) {
 }
 
 import { homedir as homedir2 } from "node:os";
+import { delimiter, isAbsolute, join as join5 } from "node:path";
+import {
+  closeSync,
+  constants,
+  copyFileSync,
+  fstatSync,
+  mkdirSync as mkdirSync3,
+  openSync,
+  readFileSync as readFileSync4,
+  renameSync as renameSync2,
+  statSync as statSync2
+} from "node:fs";
+import { spawn } from "node:child_process";
+import { createConnection } from "node:net";
+import { createHash as createHash2, randomUUID as randomUUID3 } from "node:crypto";
+
+import { execFileSync } from "node:child_process";
+import { mkdirSync as mkdirSync2, readdirSync as readdirSync2, readFileSync as readFileSync3 } from "node:fs";
 import { join as join4 } from "node:path";
-import { copyFileSync, mkdirSync as mkdirSync2, renameSync as renameSync2 } from "node:fs";
-import { randomUUID as randomUUID3 } from "node:crypto";
-var VERSION2 = "0.2.34";
+function pointerPath(dataDir, pid) {
+  return join4(dataDir, "by-pid", `${pid}.json`);
+}
+function processStart(pid) {
+  if (process.platform === "win32") {
+    const start = windowsProcesses().get(pid)?.start;
+    return start === undefined ? undefined : `win:${start}`;
+  }
+  try {
+    const stat = readFileSync3(`/proc/${pid}/stat`, "utf8");
+    const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+    const start = fields[19];
+    if (start && /^\d+$/.test(start))
+      return `proc:${start}`;
+  } catch {
+    try {
+      const out = execFileSync("ps", ["-o", "lstart=", "-p", String(pid)], {
+        encoding: "utf8",
+        timeout: 1000
+      }).trim();
+      if (out.length > 0)
+        return `ps:${out}`;
+    } catch {
+      return;
+    }
+  }
+  return;
+}
+function parseProcessTable(text) {
+  const table = new Map;
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^(\d+),(\d+),(.+?)(?:,(\d*))?$/.exec(line.trim());
+    if (m)
+      table.set(Number(m[1]), {
+        ppid: Number(m[2]),
+        name: m[3].trim(),
+        ...m[4] ? { start: m[4] } : {}
+      });
+  }
+  return table;
+}
+var winTable;
+function powershellPath(env) {
+  const root = env["SystemRoot"] ?? env["SYSTEMROOT"] ?? env["windir"];
+  if (root === undefined || !/^(?:[A-Za-z]:[\\/]|\\\\)/.test(root))
+    return;
+  return `${root.replace(/[\\/]+$/, "")}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`;
+}
+function windowsProcesses() {
+  if (winTable)
+    return winTable;
+  try {
+    const shell = powershellPath(process.env);
+    if (shell === undefined) {
+      winTable = new Map;
+      return winTable;
+    }
+    const out = execFileSync(shell, [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      "Get-CimInstance Win32_Process | ForEach-Object { '{0},{1},{2},{3}' -f $_.ProcessId,$_.ParentProcessId,$_.Name,$_.CreationDate.Ticks }"
+    ], {
+      encoding: "utf8",
+      timeout: 4000,
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "ignore"]
+    });
+    winTable = parseProcessTable(out);
+  } catch {
+    winTable = new Map;
+  }
+  return winTable;
+}
+var SHIM_NAMES = new Set(["cmd.exe", "conhost.exe", "sh.exe", "bash.exe"]);
+function sessionHeldByLiveProcess(dataDir, sessionId, startOf = processStart, alive = pidAlive, read = (p) => readJson(p)) {
+  let names;
+  try {
+    names = readdirSync2(join4(dataDir, "by-pid"));
+  } catch {
+    return false;
+  }
+  for (const name of names) {
+    const pid = Number(name.replace(/\.json$/, ""));
+    if (!Number.isInteger(pid) || pid <= 1)
+      continue;
+    const pointer = read(pointerPath(dataDir, pid));
+    if (pointer?.sessionId !== sessionId)
+      continue;
+    const start = startOf(pid);
+    if (start !== undefined && pointer.startTime === start && alive(pid))
+      return true;
+  }
+  return false;
+}
+function pidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
+}
+
+var VERSION2 = "0.3.0";
 var CLIENT_VERSION = `codex/${VERSION2}`;
 var PLUGIN_TOOLS = "Use the HarnessIM plugin's tools (the `harnessim` MCP server), not the apps connector's HarnessIM tools.";
 var WAKE_LIMITS = "Read the relevant threads and reply only when useful and authorized by the user. Do not change the notification schedule.";
@@ -1028,10 +1150,10 @@ function wakePrompt(wakeId, notice, identity, pluginTools = false) {
 }
 var THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function codexHome(env = process.env) {
-  return env.CODEX_HOME || join4(homedir2(), ".codex");
+  return env.CODEX_HOME || join5(homedir2(), ".codex");
 }
 function dataDirectory(env = process.env) {
-  return join4(codexHome(env), "harnessim-codex");
+  return join5(codexHome(env), "harnessim-codex");
 }
 function threadId(input, env) {
   const id = input.session_id ?? env.CODEX_THREAD_ID;
@@ -1063,11 +1185,363 @@ function configHint(env) {
 }
 function installHeaderBridge(source, env = process.env) {
   const dir = dataDirectory(env);
-  mkdirSync2(dir, { recursive: true, mode: 448 });
-  const target = join4(dir, "headers-helper.mjs");
+  mkdirSync3(dir, { recursive: true, mode: 448 });
+  const target = join5(dir, "headers-helper.mjs");
   const temporary = `${target}.${randomUUID3()}.tmp`;
   copyFileSync(source, temporary);
   renameSync2(temporary, target);
+}
+var HELPER_WAIT_MS = 1500;
+var HELPER_POLL_MS = 100;
+var HOOK_WAKE_TIMEOUT_MS = 5000;
+var HOOK_WAKE_OUT_MAX = 16384;
+var ENDPOINT_FILE_MAX = 4096;
+var ENDPOINT_REPLY_MAX = 1024;
+var ENDPOINT_TIMEOUT_MS = 2000;
+var ENDPOINT_START_SLACK_S = 2;
+var ENDPOINT_KEY = /^[0-9a-f]{64}$/;
+var ENDPOINT_TOKEN = /^[a-z]{2}_[A-Za-z0-9._-]{16,512}$/;
+var CLI_DIRS = ["HARNESSIM_CLI_DIR", "HARNESSIM_HOST_DIR"];
+function wakeSessionKey(id) {
+  return `codex:${id.toLowerCase()}`;
+}
+function hookWakeArgs(event) {
+  return ["hook", "wake", "--harness", "codex", "--event", event];
+}
+function realProbe() {
+  return {
+    platform: process.platform,
+    home: process.env["HOME"] ?? process.env["USERPROFILE"] ?? "",
+    isFile: (path) => {
+      try {
+        return statSync2(path).isFile();
+      } catch {
+        return false;
+      }
+    }
+  };
+}
+function findCli(env, probe = realProbe()) {
+  if (probe.platform === "win32")
+    return;
+  const dirs = [];
+  for (const key of CLI_DIRS) {
+    const value = env[key];
+    if (value && isAbsolute(value))
+      dirs.push(value);
+  }
+  if (probe.home !== "")
+    dirs.push(`${probe.home}/.local/bin`);
+  for (const entry of (env["PATH"] ?? "").split(delimiter))
+    if (entry !== "" && isAbsolute(entry))
+      dirs.push(entry);
+  for (const dir of dirs) {
+    const path = `${dir.replace(/[\\/]+$/, "")}/harnessim`;
+    if (probe.isFile(path))
+      return path;
+  }
+  return;
+}
+function childEnv(env) {
+  const out = {};
+  for (const [key, value] of Object.entries(env))
+    if (value !== undefined)
+      out[key] = value;
+  if (out["HARNESSIM_MCP_URL"] && !out["HARNESSIM_API"])
+    out["HARNESSIM_API"] = loadConfig(env).baseUrl;
+  return out;
+}
+function runHookWake(file, args, input, env, timeoutMs = HOOK_WAKE_TIMEOUT_MS) {
+  return new Promise((resolve) => {
+    let out = "";
+    let done = false;
+    const finish = (code) => {
+      if (done)
+        return;
+      done = true;
+      clearTimeout(timer);
+      resolve({ code, out });
+    };
+    const child = spawn(file, args, {
+      shell: false,
+      stdio: ["pipe", "pipe", "ignore"],
+      env: childEnv(env),
+      windowsHide: true
+    });
+    const timer = setTimeout(() => {
+      try {
+        child.kill();
+      } catch {}
+      finish(null);
+    }, timeoutMs);
+    child.stdout?.setEncoding("utf8");
+    child.stdout?.on("data", (chunk) => {
+      if (out.length < HOOK_WAKE_OUT_MAX)
+        out += chunk;
+    });
+    child.stdin?.on("error", () => {
+      return;
+    });
+    child.on("error", () => finish(null));
+    child.on("close", (code) => finish(code));
+    try {
+      child.stdin?.write(input);
+      child.stdin?.end();
+    } catch {
+      finish(null);
+    }
+  });
+}
+function cliDataDir(env, platform, home) {
+  const over = [env["HARNESSIM_HOME"], env["HARNESSIM_CLI_HOME"]].find((value) => value !== undefined && value !== "");
+  if (over !== undefined)
+    return join5(over, "data");
+  let base;
+  if (platform === "win32")
+    base = env["LOCALAPPDATA"];
+  else if (platform === "darwin")
+    base = home === "" ? undefined : join5(home, "Library", "Application Support");
+  else {
+    const share = env["XDG_DATA_HOME"];
+    if (share !== undefined && isAbsolute(share))
+      base = share;
+    else
+      base = home === "" ? undefined : join5(home, ".local", "share");
+  }
+  return base === undefined || base === "" ? undefined : join5(base, "harnessim");
+}
+function wakeSessionFolder(dataDir, sessionKey) {
+  const name = createHash2("sha256").update(sessionKey, "utf8").digest("hex").slice(0, 16);
+  return join5(dataDir, "wake-sessions", name);
+}
+function readBoot() {
+  try {
+    const found = readFileSync4("/proc/stat", "utf8").match(/^btime (\d+)$/m);
+    return found?.[1] === undefined ? undefined : Number(found[1]);
+  } catch {
+    return;
+  }
+}
+function startEpoch(pid, start = processStart, boot = readBoot) {
+  const raw = start(pid);
+  if (raw === undefined)
+    return;
+  if (raw.startsWith("proc:")) {
+    const ticks = Number(raw.slice(5));
+    const since = boot();
+    return since === undefined || !Number.isFinite(ticks) ? undefined : since + Math.floor(ticks / 100);
+  }
+  if (raw.startsWith("ps:")) {
+    const at = Date.parse(raw.slice(3));
+    return Number.isNaN(at) ? undefined : Math.floor(at / 1000);
+  }
+  return;
+}
+function parseEndpoint(text) {
+  try {
+    const value = JSON.parse(text);
+    const { v, port, key, pid, started } = value;
+    if (v === 1 && Number.isInteger(port) && port > 0 && port < 65536 && typeof key === "string" && ENDPOINT_KEY.test(key) && Number.isInteger(pid) && pid > 0 && Number.isInteger(started) && started > 0)
+      return {
+        port,
+        key,
+        pid,
+        started
+      };
+  } catch {
+    return;
+  }
+  return;
+}
+async function endpointAsk(sessionKey, verb, seams) {
+  try {
+    const dir = cliDataDir(seams.env, seams.platform, seams.home);
+    if (dir === undefined)
+      return;
+    const file = seams.readFile(join5(wakeSessionFolder(dir, sessionKey), "endpoint.json"));
+    if (file === undefined)
+      return;
+    if (seams.platform !== "win32") {
+      if ((file.mode & 63) !== 0)
+        return;
+      if (seams.uid !== undefined && file.uid !== seams.uid)
+        return;
+    }
+    const found = parseEndpoint(file.text);
+    if (found === undefined)
+      return;
+    const now = seams.startOf(found.pid);
+    if (now === undefined || Math.abs(now - found.started) > ENDPOINT_START_SLACK_S)
+      return;
+    return await seams.connect(found.port, `${found.key} ${verb}
+`, ENDPOINT_TIMEOUT_MS);
+  } catch {
+    return;
+  }
+}
+function connectOnce(port, line, timeoutMs) {
+  return new Promise((resolve) => {
+    let done = false;
+    let buffer = "";
+    const socket = createConnection({ host: "127.0.0.1", port });
+    const timer = setTimeout(() => finish(undefined), timeoutMs);
+    const finish = (value) => {
+      if (done)
+        return;
+      done = true;
+      clearTimeout(timer);
+      socket.destroy();
+      resolve(value);
+    };
+    socket.setEncoding("utf8");
+    socket.on("connect", () => socket.write(line));
+    socket.on("data", (chunk) => {
+      buffer += chunk;
+      const end = buffer.indexOf(`
+`);
+      if (end >= 0)
+        finish(buffer.slice(0, end));
+      else if (buffer.length > ENDPOINT_REPLY_MAX)
+        finish(undefined);
+    });
+    socket.on("error", () => finish(undefined));
+    socket.on("close", () => finish(undefined));
+  });
+}
+function readPrivateFile(path) {
+  let fd;
+  try {
+    fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+    const stat = fstatSync(fd);
+    if (!stat.isFile() || stat.size > ENDPOINT_FILE_MAX)
+      return;
+    return { mode: stat.mode, uid: stat.uid, text: readFileSync4(fd, "utf8") };
+  } catch {
+    return;
+  } finally {
+    if (fd !== undefined) {
+      try {
+        closeSync(fd);
+      } catch {}
+    }
+  }
+}
+function realEndpointSeams(env = process.env) {
+  return {
+    env,
+    platform: process.platform,
+    home: env["HOME"] ?? env["USERPROFILE"] ?? homedir2(),
+    ...typeof process.getuid === "function" ? { uid: process.getuid() } : {},
+    readFile: readPrivateFile,
+    startOf: (pid) => startEpoch(pid),
+    connect: connectOnce
+  };
+}
+function realWakeCli(env = process.env) {
+  const seams = realEndpointSeams(env);
+  return {
+    platform: process.platform,
+    find: () => findCli(env),
+    run: (file, args, input) => runHookWake(file, args, input, env),
+    ask: (key, verb) => endpointAsk(key, verb, seams),
+    sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
+    now: () => Date.now()
+  };
+}
+function contextOfHookOutput(out) {
+  const text = out.trim();
+  if (text === "")
+    return;
+  try {
+    const found = JSON.parse(text)?.hookSpecificOutput?.additionalContext;
+    return typeof found === "string" && found !== "" ? found : undefined;
+  } catch {
+    return;
+  }
+}
+function mergeContext(shown, extra, event) {
+  if (extra === undefined || extra === "")
+    return shown;
+  if (shown === "")
+    return context(event, extra);
+  try {
+    const out = JSON.parse(shown);
+    const added = out.hookSpecificOutput?.additionalContext;
+    if (typeof added !== "string" || out.hookSpecificOutput === undefined)
+      return shown;
+    out.hookSpecificOutput.additionalContext = `${added}
+${extra}`;
+    return JSON.stringify(out);
+  } catch {
+    return shown;
+  }
+}
+function createWakeHelp(cli, id, raw) {
+  const key = wakeSessionKey(id);
+  const usable = cli.platform !== "win32";
+  let spawned = false;
+  async function invoke(event) {
+    try {
+      const file = usable ? cli.find() : undefined;
+      return file === undefined ? undefined : await cli.run(file, hookWakeArgs(event), raw);
+    } catch {
+      return;
+    }
+  }
+  async function live() {
+    if (!usable)
+      return false;
+    try {
+      return (await cli.ask(key, "STATUS") ?? "").startsWith("OK live");
+    } catch {
+      return false;
+    }
+  }
+  async function poll() {
+    const began = cli.now?.() ?? 0;
+    for (let waited = 0;waited <= HELPER_WAIT_MS; waited += HELPER_POLL_MS) {
+      if (await live())
+        return true;
+      if (cli.now !== undefined && cli.now() - began >= HELPER_WAIT_MS)
+        return false;
+      if (waited < HELPER_WAIT_MS)
+        await cli.sleep(HELPER_POLL_MS);
+    }
+    return false;
+  }
+  let refusal;
+  return {
+    live,
+    said: () => refusal,
+    async bind() {
+      const ran = await invoke("after-set-identity");
+      if (ran?.code !== 0)
+        return false;
+      spawned = true;
+      refusal = contextOfHookOutput(ran.out);
+      return poll();
+    },
+    async recheck() {
+      return spawned ? poll() : false;
+    },
+    async token() {
+      if (!usable)
+        return;
+      try {
+        const answer = await cli.ask(key, "TOKEN");
+        if (answer === undefined || !answer.startsWith("OK "))
+          return;
+        const token = answer.slice(3).trim();
+        return ENDPOINT_TOKEN.test(token) ? token : undefined;
+      } catch {
+        return;
+      }
+    },
+    async say(event) {
+      const ran = await invoke(event);
+      return ran?.code === 0 ? contextOfHookOutput(ran.out) : undefined;
+    }
+  };
 }
 
 var MCP_DOC_URL = "https://learn.chatgpt.com/docs/extend/mcp";
@@ -1136,7 +1610,7 @@ function findHandAddedServers(env, home, cwd) {
     try {
       if (!existsSync4(path))
         continue;
-      for (const name of handAddedIn(readFileSync3(path, "utf8")))
+      for (const name of handAddedIn(readFileSync5(path, "utf8")))
         found.push({ name, path });
     } catch {}
   }
@@ -1214,7 +1688,7 @@ function shadowIn(env, home, cwd) {
     try {
       if (!existsSync5(path))
         continue;
-      const hit = serversIn(readFileSync4(path, "utf8")).find((server) => server.name === SERVER_NAME);
+      const hit = serversIn(readFileSync6(path, "utf8")).find((server) => server.name === SERVER_NAME);
       if (hit)
         return { path, off: hit.off };
     } catch {}
@@ -1323,11 +1797,11 @@ function waitingNotice(server) {
   return `HarnessIM: a notification is waiting but ${cause(server)}, so this thread cannot read it. Ask your person to ${remedy(server)}. ${CONNECTOR_STOP} Nothing more is queued until it is fixed.`;
 }
 
-import { join as join5 } from "node:path";
+import { join as join6 } from "node:path";
 import { randomUUID as randomUUID4 } from "node:crypto";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync as execFileSync2, spawn as spawn2 } from "node:child_process";
 function runtimeFile(dataDir, id) {
-  return join5(sessionDir(dataDir, id), "codex.json");
+  return join6(sessionDir(dataDir, id), "codex.json");
 }
 function readRuntime(dataDir, id) {
   return readJson(runtimeFile(dataDir, id));
@@ -1342,7 +1816,7 @@ function changeRuntime(dataDir, id, change) {
     writeJsonAtomic(runtimeFile(dataDir, id), value);
   });
 }
-function pidAlive(pid) {
+function pidAlive2(pid) {
   if (!Number.isSafeInteger(pid) || pid <= 0)
     return false;
   try {
@@ -1353,10 +1827,10 @@ function pidAlive(pid) {
   }
 }
 var systemProbe = {
-  alive: pidAlive,
+  alive: pidAlive2,
   command(pid) {
     try {
-      return execFileSync("ps", ["-o", "command=", "-p", String(pid)], {
+      return execFileSync2("ps", ["-o", "command=", "-p", String(pid)], {
         encoding: "utf8",
         timeout: 5000,
         windowsHide: true
@@ -1377,6 +1851,14 @@ function mayStartCompanion(entry, dataDir, id) {
   if (entry === "post-set-identity")
     return true;
   return Boolean(loadState(dataDir, id).wake?.token);
+}
+async function startUnlessHelped(entry, dataDir, id, start, wake) {
+  if (!mayStartCompanion(entry, dataDir, id))
+    return false;
+  if (wake && await wake.live())
+    return false;
+  start();
+  return true;
 }
 function endedByPreviousProcess(dataDir, id, now) {
   const startedAt = readRuntime(dataDir, id)?.startedAt;
@@ -1403,7 +1885,7 @@ function startCompanion(dataDir, id, cwd, watchFile, reopen = true, probe = syst
     if (live && value?.nonce && stoppablePid(pid) && ownsCommand(probe.command(pid) ?? "", value.nonce, id))
       probe.stop(pid);
     const nonce = randomUUID4();
-    const child = spawn(process.execPath, [watchFile, id, dataDir, nonce], {
+    const child = spawn2(process.execPath, [watchFile, id, dataDir, nonce], {
       detached: true,
       stdio: "ignore",
       windowsHide: true,
@@ -1439,7 +1921,7 @@ function startCompanion(dataDir, id, cwd, watchFile, reopen = true, probe = syst
 }
 
 import { execFile as execFile2 } from "node:child_process";
-import { readdirSync as readdirSync2 } from "node:fs";
+import { readdirSync as readdirSync3 } from "node:fs";
 import { promisify as promisify2 } from "node:util";
 var MIN_CODEX_VERSION = "0.149.0";
 var TESTED_CODEX_VERSION = "0.163.0";
@@ -1496,7 +1978,7 @@ function newestAbove(running, found) {
 }
 function cachedPluginVersions(versionsDir) {
   try {
-    return readdirSync2(versionsDir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => parseVersion(entry.name)?.join(".")).filter((version) => version !== undefined);
+    return readdirSync3(versionsDir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => parseVersion(entry.name)?.join(".")).filter((version) => version !== undefined);
   } catch {
     return [];
   }
@@ -1509,7 +1991,7 @@ function staleText(running, newer) {
 function diagnose(input) {
   const { dataDir, id, codexVersion } = input;
   const now = input.now ?? Date.now();
-  const alive = input.alive ?? pidAlive;
+  const alive = input.alive ?? pidAlive2;
   const lines = [];
   let ok = true;
   const bad = (line) => {

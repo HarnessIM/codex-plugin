@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+- When the `harnessim` command line is installed (with `hook wake`), the hooks hand the session's wake to its own per-session helper, and the plugin does not start its own companion for that session. With no command line, an older one, or on Windows, nothing changes: the plugin keeps its own companion.
+- The permission relay and the connection headers read the wake token from that helper while it runs, so the token is not saved on disk for such a session.
+
 ## 0.2.34
 
 - Fixed: on Windows, Codex runs each hook through PowerShell, whose start counts against the hook's time limit, so on a busy PC the hook after `set_identity` was stopped before it saved the wake token and the thread was never woken. The hook time limits are longer (30 s after `set_identity` and at session start, 20 s on a prompt and after a tool call, 15 s at session end).
