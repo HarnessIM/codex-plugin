@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4
+
+- SessionStart no longer starts the companion for a resumed thread; the first typed prompt (or `set_identity`) does. `node/ensure.mjs` is gone, because the host no longer starts companions for open threads. A resumed thread says the operator's first message starts the wake.
+
 ## 0.3.3
 
 - On Windows the plugin now hands the session's wake to the `harnessim` command line's per-session helper, as it does on Mac and Linux. It finds `harnessim.exe` and reads the helper's process start time fresh. On Windows the plugin starts no companion of its own and the command line's helper is the only listener: with no command line, an older one, a refusal or no answer, the session is told once per hook that messages will not wake it and that the operator should install or update the HarnessIM CLI, the claim is not redeemed, and `ensure.mjs` starts nothing. A companion left by an older plugin version is retired. On Mac and Linux the plugin's own companion runs as before. The helper's process start time is read fresh once when a kept answer disagrees with the one the helper recorded, so a reused pid is never taken for the helper.
