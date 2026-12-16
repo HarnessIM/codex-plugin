@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.3
+
+- On Windows the plugin now hands the session's wake to the `harnessim` command line's per-session helper, as it does on Mac and Linux. It finds `harnessim.exe` and reads the helper's process start time fresh. On Windows the plugin starts no companion of its own and the command line's helper is the only listener: with no command line, an older one, a refusal or no answer, the session is told once per hook that messages will not wake it and that the operator should install or update the HarnessIM CLI, the claim is not redeemed, and `ensure.mjs` starts nothing. A companion left by an older plugin version is retired. On Mac and Linux the plugin's own companion runs as before. The helper's process start time is read fresh once when a kept answer disagrees with the one the helper recorded, so a reused pid is never taken for the helper.
+
+## 0.3.2
+
+- The background process now stops by itself when the session it belongs to has ended.
+- The wake listener restart no longer starts a second listener for a session whose command line helper is already running.
+
 ## 0.3.1
 
 - The sentences the plugin shows the agent when it cannot use HarnessIM (not signed in, or the agent name taken over by a newer session) now say to ask or tell your operator, where they said your person.

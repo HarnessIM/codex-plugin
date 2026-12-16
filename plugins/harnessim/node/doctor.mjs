@@ -560,7 +560,7 @@ class WakeClient {
   }
 }
 
-var VERSION = "0.17.2";
+var VERSION = "0.17.5";
 var PLUGIN_HEADER = "X-HarnessIM-Plugin";
 var PRUNE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 async function heldWake(deps, sessionId) {
@@ -1005,7 +1005,7 @@ import {
   constants,
   copyFileSync,
   fstatSync,
-  mkdirSync as mkdirSync3,
+  mkdirSync as mkdirSync4,
   openSync,
   readFileSync as readFileSync4,
   renameSync as renameSync2,
@@ -1014,6 +1014,10 @@ import {
 import { spawn } from "node:child_process";
 import { createConnection } from "node:net";
 import { createHash as createHash2, randomUUID as randomUUID3 } from "node:crypto";
+
+import { execFileSync as execFileSync2 } from "node:child_process";
+import { mkdirSync as mkdirSync3 } from "node:fs";
+import { win32 as win322 } from "node:path";
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync as mkdirSync2, readdirSync as readdirSync2, readFileSync as readFileSync3 } from "node:fs";
@@ -1092,7 +1096,42 @@ function windowsProcesses() {
   }
   return winTable;
 }
+function processName(pid) {
+  return process.platform === "win32" ? windowsProcesses().get(pid)?.name : undefined;
+}
 var SHIM_NAMES = new Set(["cmd.exe", "conhost.exe", "sh.exe", "bash.exe"]);
+function parentPid(pid) {
+  if (process.platform === "win32") {
+    const ppid = windowsProcesses().get(pid)?.ppid;
+    return ppid !== undefined && ppid > 0 ? ppid : undefined;
+  }
+  try {
+    const stat = readFileSync3(`/proc/${pid}/stat`, "utf8");
+    const after = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+    const ppid = Number(after[1]);
+    return Number.isFinite(ppid) && ppid > 0 ? ppid : undefined;
+  } catch {
+    try {
+      const out = execFileSync("ps", ["-o", "ppid=", "-p", String(pid)], {
+        encoding: "utf8",
+        timeout: 1000
+      });
+      const ppid = Number(out.trim());
+      return Number.isFinite(ppid) && ppid > 0 ? ppid : undefined;
+    } catch {
+      return;
+    }
+  }
+}
+function ancestors(start, depth = 6, parent = parentPid) {
+  const out = [];
+  let pid = start;
+  while (pid !== undefined && pid > 1 && out.length < depth) {
+    out.push(pid);
+    pid = parent(pid);
+  }
+  return out;
+}
 function sessionHeldByLiveProcess(dataDir, sessionId, startOf = processStart, alive = pidAlive, read = (p) => readJson(p)) {
   let names;
   try {
@@ -1121,8 +1160,207 @@ function pidAlive(pid) {
     return error.code === "EPERM";
   }
 }
+function processArgv(pid, platform = process.platform, ps = runPs) {
+  if (platform === "win32" || process.platform === "win32")
+    return [];
+  try {
+    return readFileSync3(`/proc/${pid}/cmdline`, "utf8").split("\x00").filter(Boolean);
+  } catch {
+    try {
+      return ps(pid).trim().split(/\s+/);
+    } catch {
+      return [];
+    }
+  }
+}
+function runPs(pid) {
+  return execFileSync("ps", ["-o", "args=", "-p", String(pid)], {
+    encoding: "utf8",
+    timeout: 1000
+  });
+}
 
-var VERSION2 = "0.3.1";
+var WIN_START_READ_MS = 4000;
+var WIN_START_KEEP_MS = 28800000;
+var WIN_START_RETRY_MS = 1e4;
+var STORE_MAX = 32;
+var TICKS_AT_UNIX_EPOCH = 621355968000000000n;
+var TICKS_PER_SECOND = 10000000n;
+var UTC_TICKS = /^\d{1,19}$/;
+var WIN_UTC_KIND = "winu";
+var START_SLACK_S = 2;
+var NO_CLI_WAKE = "HarnessIM: messages will not wake this session, because the HarnessIM CLI is missing or too old. Ask the operator to install or update the HarnessIM CLI.";
+function ownLoopAllowed(platform = process.platform) {
+  return platform !== "win32";
+}
+function utcTicksToEpoch(ticks) {
+  if (!UTC_TICKS.test(ticks))
+    return;
+  const seconds = (BigInt(ticks) - TICKS_AT_UNIX_EPOCH) / TICKS_PER_SECOND;
+  return seconds > 0n ? Number(seconds) : undefined;
+}
+var DRIVE_ABSOLUTE = /^[A-Za-z]:[\\/]/;
+function windowsStartStore(env) {
+  const local = env["LOCALAPPDATA"];
+  if (local === undefined || !DRIVE_ABSOLUTE.test(local))
+    return;
+  const folder = win322.join(local, "harnessim-plugins");
+  const file = win322.join(folder, "win-start.json");
+  return {
+    load() {
+      const raw = readJson(file);
+      const out = {};
+      if (typeof raw !== "object" || raw === null)
+        return out;
+      for (const [pid, entry] of Object.entries(raw).slice(0, STORE_MAX)) {
+        const kept = entry;
+        if (/^\d{1,10}$/.test(pid) && typeof kept?.at === "number" && Number.isFinite(kept.at) && (kept.value === null || typeof kept.value === "string" && utcTicksToEpoch(kept.value) !== undefined))
+          out[pid] = { at: kept.at, value: kept.value };
+      }
+      return out;
+    },
+    save(entries) {
+      try {
+        mkdirSync3(folder, { recursive: true });
+        writeJsonAtomic(file, entries);
+      } catch {}
+    }
+  };
+}
+function runPowerShell(shell, script) {
+  return execFileSync2(shell, ["-NoProfile", "-NonInteractive", "-Command", script], {
+    encoding: "utf8",
+    timeout: WIN_START_READ_MS,
+    windowsHide: true,
+    stdio: ["ignore", "pipe", "ignore"]
+  });
+}
+function realSeams() {
+  const store = windowsStartStore(process.env);
+  return {
+    env: process.env,
+    run: runPowerShell,
+    now: () => Date.now(),
+    ...store === undefined ? {} : { store }
+  };
+}
+function localPowerShell(env) {
+  const shell = powershellPath(env);
+  return shell !== undefined && DRIVE_ABSOLUTE.test(shell) ? shell : undefined;
+}
+function createWindowsStartReader(seams = realSeams()) {
+  const found = new Map;
+  const missed = new Map;
+  return (pid, agrees) => {
+    if (!Number.isSafeInteger(pid) || pid <= 0)
+      return;
+    const now = seams.now();
+    let reread = false;
+    const kept = found.get(pid);
+    if (kept !== undefined && now - kept.at < WIN_START_KEEP_MS) {
+      if (agrees === undefined || agrees(kept.value))
+        return kept.value;
+      reread = true;
+    }
+    found.delete(pid);
+    const failed = missed.get(pid);
+    if (!reread && failed !== undefined && now - failed < WIN_START_RETRY_MS)
+      return;
+    const disk = seams.store?.load() ?? {};
+    const old = disk[String(pid)];
+    if (!reread && old !== undefined && old.at <= now) {
+      if (old.value !== null && now - old.at < WIN_START_KEEP_MS) {
+        const value = `${WIN_UTC_KIND}:${old.value}`;
+        if (agrees === undefined || agrees(value)) {
+          found.set(pid, { at: old.at, value });
+          return value;
+        }
+        reread = true;
+      } else if (old.value === null && now - old.at < WIN_START_RETRY_MS) {
+        missed.set(pid, old.at);
+        return;
+      }
+    }
+    missed.set(pid, now);
+    const remember = (value) => {
+      if (seams.store === undefined)
+        return;
+      const next = {};
+      for (const [key, entry] of Object.entries(disk))
+        if (entry.at <= now && now - entry.at < WIN_START_KEEP_MS)
+          next[key] = entry;
+      next[String(pid)] = { at: now, value };
+      const keys = Object.keys(next);
+      for (const key of keys.slice(0, Math.max(0, keys.length - STORE_MAX)))
+        delete next[key];
+      seams.store.save(next);
+    };
+    const shell = localPowerShell(seams.env);
+    if (shell === undefined)
+      return;
+    try {
+      const out = seams.run(shell, `Get-Process -Id ${pid} -ErrorAction SilentlyContinue | ForEach-Object { $_.StartTime.ToUniversalTime().Ticks }`).trim();
+      if (utcTicksToEpoch(out) === undefined) {
+        remember(null);
+        return;
+      }
+      const value = `${WIN_UTC_KIND}:${out}`;
+      found.set(pid, { at: now, value });
+      missed.delete(pid);
+      remember(out);
+      return value;
+    } catch {
+      remember(null);
+      return;
+    }
+  };
+}
+var windowsFreshStart = createWindowsStartReader();
+function freshProcessStart(pid, recorded) {
+  if (process.platform !== "win32")
+    return processStart(pid);
+  const agrees = recorded === undefined ? undefined : (value) => {
+    const at = utcTicksToEpoch(value.slice(WIN_UTC_KIND.length + 1));
+    return at !== undefined && Math.abs(at - recorded) <= START_SLACK_S;
+  };
+  return windowsFreshStart(pid, agrees);
+}
+var WIN_ABSOLUTE = /^(?:[A-Za-z]:[\\/]|\\\\[^\\/])/;
+function windowsCliPath(env, isFile, cwd) {
+  const dirs = [];
+  for (const key of ["HARNESSIM_CLI_DIR", "HARNESSIM_HOST_DIR"])
+    dirs.push(env[key] ?? "");
+  const local = env["LOCALAPPDATA"];
+  if (local !== undefined && local !== "")
+    dirs.push(`${local}\\Programs\\harnessim-cli`);
+  for (const entry of (env["Path"] ?? env["PATH"] ?? "").split(";"))
+    dirs.push(entry.trim().replace(/^"|"$/g, ""));
+  const here = cwd !== undefined && WIN_ABSOLUTE.test(cwd) ? win322.resolve(cwd).toLowerCase() : undefined;
+  for (const dir of dirs) {
+    if (!WIN_ABSOLUTE.test(dir))
+      continue;
+    const folder = win322.resolve(dir);
+    if (here !== undefined && folder.toLowerCase() === here)
+      continue;
+    const path = win322.join(folder, "harnessim.exe");
+    if (isFile(path))
+      return path;
+  }
+  return;
+}
+function inWindowsProfile(path, env, home) {
+  const base = [env["LOCALAPPDATA"], env["USERPROFILE"], home];
+  for (const root of base) {
+    if (root === undefined || !/^[A-Za-z]:[\\/]/.test(root))
+      continue;
+    const inside = win322.relative(win322.resolve(root), win322.resolve(path));
+    if (inside !== "" && !inside.startsWith("..") && !win322.isAbsolute(inside))
+      return true;
+  }
+  return false;
+}
+
+var VERSION2 = "0.3.3";
 var CLIENT_VERSION = `codex/${VERSION2}`;
 var PLUGIN_TOOLS = "Use the HarnessIM plugin's tools (the `harnessim` MCP server), not the apps connector's HarnessIM tools.";
 var WAKE_LIMITS = "Read the relevant threads and reply only when useful and authorized by the user. Do not change the notification schedule.";
@@ -1189,7 +1427,7 @@ function configHint(env) {
 }
 function installHeaderBridge(source, env = process.env) {
   const dir = dataDirectory(env);
-  mkdirSync3(dir, { recursive: true, mode: 448 });
+  mkdirSync4(dir, { recursive: true, mode: 448 });
   const target = join5(dir, "headers-helper.mjs");
   const temporary = `${target}.${randomUUID3()}.tmp`;
   copyFileSync(source, temporary);
@@ -1216,6 +1454,7 @@ function realProbe() {
   return {
     platform: process.platform,
     home: process.env["HOME"] ?? process.env["USERPROFILE"] ?? "",
+    cwd: process.cwd(),
     isFile: (path) => {
       try {
         return statSync2(path).isFile();
@@ -1227,7 +1466,7 @@ function realProbe() {
 }
 function findCli(env, probe = realProbe()) {
   if (probe.platform === "win32")
-    return;
+    return windowsCliPath(env, probe.isFile, probe.cwd);
   const dirs = [];
   for (const key of CLI_DIRS) {
     const value = env[key];
@@ -1326,10 +1565,12 @@ function readBoot() {
     return;
   }
 }
-function startEpoch(pid, start = processStart, boot = readBoot) {
+function startEpoch(pid, start = freshProcessStart, boot = readBoot) {
   const raw = start(pid);
   if (raw === undefined)
     return;
+  if (raw.startsWith(`${WIN_UTC_KIND}:`))
+    return utcTicksToEpoch(raw.slice(WIN_UTC_KIND.length + 1));
   if (raw.startsWith("proc:")) {
     const ticks = Number(raw.slice(5));
     const since = boot();
@@ -1362,7 +1603,10 @@ async function endpointAsk(sessionKey, verb, seams) {
     const dir = cliDataDir(seams.env, seams.platform, seams.home);
     if (dir === undefined)
       return;
-    const file = seams.readFile(join5(wakeSessionFolder(dir, sessionKey), "endpoint.json"));
+    const path = join5(wakeSessionFolder(dir, sessionKey), "endpoint.json");
+    if (seams.platform === "win32" && !inWindowsProfile(path, seams.env, seams.home))
+      return;
+    const file = seams.readFile(path);
     if (file === undefined)
       return;
     if (seams.platform !== "win32") {
@@ -1374,7 +1618,7 @@ async function endpointAsk(sessionKey, verb, seams) {
     const found = parseEndpoint(file.text);
     if (found === undefined)
       return;
-    const now = seams.startOf(found.pid);
+    const now = seams.startOf(found.pid, found.started);
     if (now === undefined || Math.abs(now - found.started) > ENDPOINT_START_SLACK_S)
       return;
     return await seams.connect(found.port, `${found.key} ${verb}
@@ -1437,7 +1681,7 @@ function realEndpointSeams(env = process.env) {
     home: env["HOME"] ?? env["USERPROFILE"] ?? homedir2(),
     ...typeof process.getuid === "function" ? { uid: process.getuid() } : {},
     readFile: readPrivateFile,
-    startOf: (pid) => startEpoch(pid),
+    startOf: (pid, recorded) => startEpoch(pid, (at) => freshProcessStart(at, recorded)),
     connect: connectOnce
   };
 }
@@ -1482,19 +1726,16 @@ ${extra}`;
 }
 function createWakeHelp(cli, id, raw) {
   const key = wakeSessionKey(id);
-  const usable = cli.platform !== "win32";
   let spawned = false;
   async function invoke(event) {
     try {
-      const file = usable ? cli.find() : undefined;
+      const file = cli.find();
       return file === undefined ? undefined : await cli.run(file, hookWakeArgs(event), raw);
     } catch {
       return;
     }
   }
   async function live() {
-    if (!usable)
-      return false;
     try {
       return (await cli.ask(key, "STATUS") ?? "").startsWith("OK live");
     } catch {
@@ -1529,8 +1770,6 @@ function createWakeHelp(cli, id, raw) {
       return spawned ? poll() : false;
     },
     async token() {
-      if (!usable)
-        return;
       try {
         const answer = await cli.ask(key, "TOKEN");
         if (answer === undefined || !answer.startsWith("OK "))
@@ -1803,7 +2042,99 @@ function waitingNotice(server) {
 
 import { join as join6 } from "node:path";
 import { randomUUID as randomUUID4 } from "node:crypto";
-import { execFileSync as execFileSync2, spawn as spawn2 } from "node:child_process";
+import { execFileSync as execFileSync4, spawn as spawn2 } from "node:child_process";
+
+import { execFileSync as execFileSync3 } from "node:child_process";
+var WIN_START_EVERY_MS = 60000;
+var winRead = 0;
+var winLast;
+function windowsStart(pid, now) {
+  if (winRead !== 0 && now - winRead < WIN_START_EVERY_MS)
+    return winLast;
+  winRead = now;
+  winLast = undefined;
+  const shell = powershellPath(process.env);
+  if (shell === undefined)
+    return;
+  try {
+    const out = execFileSync3(shell, [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      `$p = Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}'; if ($p) { $p.CreationDate.Ticks }`
+    ], {
+      encoding: "utf8",
+      timeout: 4000,
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "ignore"]
+    }).trim();
+    if (/^\d+$/.test(out))
+      winLast = `win:${out}`;
+  } catch {
+    winLast = undefined;
+  }
+  return winLast;
+}
+function pidAlive2(pid) {
+  if (!Number.isSafeInteger(pid) || pid <= 0)
+    return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
+}
+var realOwnerLiveness = {
+  alive: pidAlive2,
+  start: (pid) => process.platform === "win32" ? windowsStart(pid, Date.now()) : processStart(pid)
+};
+var kind = (start) => start.includes(":") ? start.slice(0, start.indexOf(":")) : "";
+function ownerEnded(owner, live) {
+  const pid = owner?.ownerPid;
+  if (pid === undefined || !Number.isSafeInteger(pid) || pid <= 1)
+    return false;
+  try {
+    if (!live.alive(pid))
+      return true;
+    const recorded = owner?.ownerStart;
+    if (typeof recorded !== "string" || recorded === "")
+      return false;
+    const start = live.start(pid);
+    return start !== undefined && kind(start) === kind(recorded) && start !== recorded;
+  } catch {
+    return false;
+  }
+}
+var NODE_RUNNERS = new Set(["node", "bun"]);
+function base(arg) {
+  const name = (arg ?? "").split(/[\\/]/).pop() ?? "";
+  return name.replace(/\.(exe|js|mjs)$/, "");
+}
+function isCodexProcess(pid, nameOf = processName, argvOf = processArgv) {
+  try {
+    if (process.platform === "win32")
+      return nameOf(pid)?.toLowerCase() === "codex.exe";
+    const argv = argvOf(pid);
+    if (base(argv[0]) === "codex")
+      return true;
+    return NODE_RUNNERS.has(base(argv[0])) && /[\\/]@openai[\\/]codex[\\/]/.test(argv[1] ?? "");
+  } catch {
+    return false;
+  }
+}
+function findOwner(chain = ancestors(process.ppid, 8), isCodex = isCodexProcess, startOf = processStart) {
+  try {
+    const pid = chain.find((candidate) => isCodex(candidate));
+    if (pid === undefined)
+      return {};
+    const start = startOf(pid);
+    return { ownerPid: pid, ...start ? { ownerStart: start } : {} };
+  } catch {
+    return {};
+  }
+}
+
 function runtimeFile(dataDir, id) {
   return join6(sessionDir(dataDir, id), "codex.json");
 }
@@ -1820,7 +2151,7 @@ function changeRuntime(dataDir, id, change) {
     writeJsonAtomic(runtimeFile(dataDir, id), value);
   });
 }
-function pidAlive2(pid) {
+function pidAlive3(pid) {
   if (!Number.isSafeInteger(pid) || pid <= 0)
     return false;
   try {
@@ -1831,10 +2162,10 @@ function pidAlive2(pid) {
   }
 }
 var systemProbe = {
-  alive: pidAlive2,
+  alive: pidAlive3,
   command(pid) {
     try {
-      return execFileSync2("ps", ["-o", "command=", "-p", String(pid)], {
+      return execFileSync4("ps", ["-o", "command=", "-p", String(pid)], {
         encoding: "utf8",
         timeout: 5000,
         windowsHide: true
@@ -1877,15 +2208,43 @@ function ownsCommand(command, nonce, id) {
   const words = command.trim().split(/\s+/);
   return words.includes(nonce) && words.includes(id);
 }
-function startCompanion(dataDir, id, cwd, watchFile, reopen = true, probe = systemProbe) {
+function retireCompanion(dataDir, id) {
+  let retired = false;
+  withLock(sessionDir(dataDir, id), () => {
+    const value = readRuntime(dataDir, id);
+    if (!value?.nonce)
+      return;
+    const rest = { ...value };
+    delete rest.nonce;
+    writeJsonAtomic(runtimeFile(dataDir, id), rest);
+    retired = true;
+  });
+  return retired;
+}
+function startCompanion(dataDir, id, cwd, watchFile, reopen = true, probe = systemProbe, owner, ownerLive = realOwnerLiveness, platform = process.platform) {
+  if (!ownLoopAllowed(platform)) {
+    retireCompanion(dataDir, id);
+    return;
+  }
   withLock(sessionDir(dataDir, id), () => {
     const value = readRuntime(dataDir, id);
     if (!reopen && (!value || value.ended))
       return;
     const pid = value && !value.ended ? value.pid : undefined;
     const live = pid !== undefined && probe.alive(pid);
-    if (live && value?.pluginVersion === VERSION2 && Date.now() - (value.heartbeat ?? 0) < 120000)
+    const ownerPid = owner ? owner.ownerPid : value?.ownerPid;
+    const ownerStart = owner ? owner.ownerStart : value?.ownerStart;
+    const recorded = {
+      ...ownerPid !== undefined ? { ownerPid } : {},
+      ...ownerStart ? { ownerStart } : {}
+    };
+    if (ownerEnded(recorded, ownerLive))
       return;
+    if (live && value?.pluginVersion === VERSION2 && Date.now() - (value.heartbeat ?? 0) < 120000) {
+      if (value.ownerPid === undefined && ownerPid !== undefined)
+        writeJsonAtomic(runtimeFile(dataDir, id), { ...value, ...recorded });
+      return;
+    }
     if (live && value?.nonce && stoppablePid(pid) && ownsCommand(probe.command(pid) ?? "", value.nonce, id))
       probe.stop(pid);
     const nonce = randomUUID4();
@@ -1903,6 +2262,7 @@ function startCompanion(dataDir, id, cwd, watchFile, reopen = true, probe = syst
       ended: false,
       cwd,
       pid: child.pid,
+      ...recorded,
       nonce,
       startedAt: Date.now(),
       pluginVersion: VERSION2,
@@ -1995,7 +2355,7 @@ function staleText(running, newer) {
 function diagnose(input) {
   const { dataDir, id, codexVersion } = input;
   const now = input.now ?? Date.now();
-  const alive = input.alive ?? pidAlive2;
+  const alive = input.alive ?? pidAlive3;
   const lines = [];
   let ok = true;
   const bad = (line) => {
