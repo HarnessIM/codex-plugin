@@ -475,7 +475,7 @@ function loadConfig(env) {
   };
 }
 
-var VERSION = "0.17.6";
+var VERSION = "0.17.7";
 var PLUGIN_HEADER = "X-HarnessIM-Plugin";
 var PRUNE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 async function heldWake(deps, sessionId) {
@@ -1420,7 +1420,7 @@ import {
 import { spawn } from "node:child_process";
 import { createConnection } from "node:net";
 import { createHash, randomUUID } from "node:crypto";
-var VERSION2 = "0.3.4";
+var VERSION2 = "0.3.5";
 var CLIENT_VERSION = `codex/${VERSION2}`;
 var PLUGIN_TOOLS = "Use the HarnessIM plugin's tools (the `harnessim` MCP server), not the apps connector's HarnessIM tools.";
 var WAKE_LIMITS = "Read the relevant threads and reply only when useful and authorized by the user. Do not change the notification schedule.";
@@ -1501,6 +1501,7 @@ var ENDPOINT_FILE_MAX = 4096;
 var ENDPOINT_REPLY_MAX = 1024;
 var ENDPOINT_TIMEOUT_MS = 2000;
 var ENDPOINT_START_SLACK_S = 2;
+var ENDPOINT_UNKNOWN = "UNKNOWN";
 var ENDPOINT_KEY = /^[0-9a-f]{64}$/;
 var ENDPOINT_TOKEN = /^[a-z]{2}_[A-Za-z0-9._-]{16,512}$/;
 var CLI_DIRS = ["HARNESSIM_CLI_DIR", "HARNESSIM_HOST_DIR"];
@@ -1679,7 +1680,9 @@ async function endpointAsk(sessionKey, verb, seams) {
     if (found === undefined)
       return;
     const now = seams.startOf(found.pid, found.started);
-    if (now === undefined || Math.abs(now - found.started) > ENDPOINT_START_SLACK_S)
+    if (now === undefined)
+      return ENDPOINT_UNKNOWN;
+    if (Math.abs(now - found.started) > ENDPOINT_START_SLACK_S)
       return;
     return await seams.connect(found.port, `${found.key} ${verb}
 `, ENDPOINT_TIMEOUT_MS);
@@ -1802,6 +1805,16 @@ function createWakeHelp(cli, id, raw) {
       return false;
     }
   }
+  async function absent() {
+    try {
+      const answer = await cli.ask(key, "STATUS");
+      if (answer === ENDPOINT_UNKNOWN)
+        return false;
+      return !(answer ?? "").startsWith("OK live");
+    } catch {
+      return false;
+    }
+  }
   async function poll() {
     const began = cli.now?.() ?? 0;
     for (let waited = 0;waited <= HELPER_WAIT_MS; waited += HELPER_POLL_MS) {
@@ -1817,6 +1830,8 @@ function createWakeHelp(cli, id, raw) {
   let refusal;
   return {
     live,
+    absent,
+    started: () => spawned,
     said: () => refusal,
     async bind() {
       const ran = await invoke("after-set-identity");
@@ -2865,7 +2880,7 @@ async function hook(entry, input, original, codexVersion = detectCodexVersion, a
     const identity = resolveIdentity(state, findProjectFile(input.cwd ?? deps.cwd)?.file, loadConfig(deps.env));
     const named = identity ? identity.source === "project" ? ` This project's identity is ${describeIdentity(identity)}.` : ` Identity: ${describeIdentity(identity)}.` : configHint(deps.env);
     const helped = !state.wake && wake ? await wake.live() : false;
-    const noCli = windows && !helped && state.identity !== undefined;
+    const noCli = windows && !helped && state.identity !== undefined && (wake?.absent === undefined || await wake.absent());
     const watch = state.wake && !windows ? await resumeLine(deps, id) : helped ? `HarnessIM: watching for ${wakeNotice(state.identity).identity}. ${WAKE_ONLY}` : `${NOT_WATCHING}${named} Approve OAuth with Act only as your chosen identity so remembered toolsets load before the first tools/list.${noCli ? ` ${NO_CLI_WAKE}` : ""}`;
     return context("SessionStart", [
       belowTested(found) ? `HarnessIM: ${warnText(found)}` : undefined,
@@ -2897,7 +2912,7 @@ async function hook(entry, input, original, codexVersion = detectCodexVersion, a
     const claimed = claimFromSetIdentity(input.tool_response) !== undefined;
     let helped = claimed && wake ? await wake.bind() : false;
     if (!helped && windows && claimed && wake)
-      helped = await wake.recheck();
+      helped = wake.started?.() === true;
     const grant = helped || windows ? undefined : await wakeGrantOf(deps, input.tool_response);
     if (!helped && !grant && claimed && wake && !windows)
       helped = await wake.recheck();
@@ -2938,7 +2953,7 @@ async function hook(entry, input, original, codexVersion = detectCodexVersion, a
     } catch {}
     const line = turnIdentityLine(deps, id, input);
     const identified = loadState(deps.dataDir, id).identity !== undefined;
-    const silent = identified && wake !== undefined && !await wake.live();
+    const silent = identified && wake !== undefined && (wake.absent === undefined ? !await wake.live() : await wake.absent());
     return context("UserPromptSubmit", [line, silent ? NO_CLI_WAKE : undefined].filter(Boolean).join(" "));
   }
   noteTurn(deps.dataDir, id, deps.now?.() ?? Date.now());

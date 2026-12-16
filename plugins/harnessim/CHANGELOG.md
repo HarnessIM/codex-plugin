@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.5
+
+- On Windows the missing-CLI sentence shows only when no wake helper started: the `harnessim hook wake` call exited non-zero, was not found, or the CLI printed its own refusal. A helper that started but whose start-time or endpoint read is slow, fails or is not yet possible no longer triggers it, at set_identity or at the next prompt or session start.
+
 ## 0.3.4
 
 - SessionStart no longer starts the companion for a resumed thread; the first typed prompt (or `set_identity`) does. `node/ensure.mjs` is gone, because the host no longer starts companions for open threads. A resumed thread says the operator's first message starts the wake.
