@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1
+
+- `Stop` and `SubagentStop` hooks (a new `stop` event of `harnessim.mjs hook`) end any open permission wait at HarnessIM and print `{"continue":true}`.
+
+## 0.4.0
+
+- The plugin ships one JavaScript file, `node/harnessim.mjs`, in place of four (`hook`, `headers-helper`, `doctor`, `watch`). Every entry is `node harnessim.mjs <job> [args]`: `hook <event>` (stdin is the hook JSON) and `headers` (the MCP headers helper, which Codex runs from the copy of the file in `harnessim-codex/`, now named `harnessim.mjs`). `hooks/hooks.json` and `.mcp.json` name it. Removed: `node/doctor.mjs` and `node doctor.mjs` (use `harnessim doctor --agent codex`) and the empty `node/watch.mjs`. Same hooks, same outputs.
+
 ## 0.3.6
 
 - The plugin starts no companion or watcher of its own on any system, as on Windows since 0.3.3: the wake runs only through `harnessim hook wake` (the CLI helper with `--nudge codex`). When no helper starts, the existing missing-CLI sentence is said. An older version's companion is still retired at its next hook; a running helper is never stopped. `node/watch.mjs` is gone. Publish only with or after the CLI that carries (beta.48).

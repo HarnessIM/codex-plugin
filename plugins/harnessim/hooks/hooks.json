@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"process.argv[2]='session-start';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','hook.mjs')).href)\"",
+            "command": "node -e \"process.argv[2]='hook';process.argv[3]='session-start';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','harnessim.mjs')).href)\"",
             "timeout": 30,
             "statusMessage": "Starting HarnessIM notifications"
           }
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"process.argv[2]='prompt-submit';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','hook.mjs')).href)\"",
+            "command": "node -e \"process.argv[2]='hook';process.argv[3]='prompt-submit';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','harnessim.mjs')).href)\"",
             "timeout": 20
           }
         ]
@@ -29,7 +29,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"process.argv[2]='post-set-identity';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','hook.mjs')).href)\"",
+            "command": "node -e \"process.argv[2]='hook';process.argv[3]='post-set-identity';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','harnessim.mjs')).href)\"",
             "timeout": 30
           }
         ]
@@ -39,7 +39,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"process.argv[2]='post-tool-use';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','hook.mjs')).href)\"",
+            "command": "node -e \"process.argv[2]='hook';process.argv[3]='post-tool-use';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','harnessim.mjs')).href)\"",
             "timeout": 20
           }
         ]
@@ -50,9 +50,31 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"process.argv[2]='permission-request';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','hook.mjs')).href)\"",
+            "command": "node -e \"process.argv[2]='hook';process.argv[3]='permission-request';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','harnessim.mjs')).href)\"",
             "timeout": 600,
             "statusMessage": "Checking HarnessIM for an answer"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"process.argv[2]='hook';process.argv[3]='stop';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','harnessim.mjs')).href)\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"process.argv[2]='hook';process.argv[3]='stop';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','harnessim.mjs')).href)\"",
+            "timeout": 15
           }
         ]
       }
@@ -62,7 +84,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"process.argv[2]='session-end';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','hook.mjs')).href)\"",
+            "command": "node -e \"process.argv[2]='hook';process.argv[3]='session-end';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','harnessim.mjs')).href)\"",
             "timeout": 15
           }
         ]
