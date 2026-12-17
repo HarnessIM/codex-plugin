@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+
+- A tool answer whose content refers back to itself is read as no text: it hung the plugin before.
+
 ## 0.4.1
 
 - `Stop` and `SubagentStop` hooks (a new `stop` event of `harnessim.mjs hook`) end any open permission wait at HarnessIM and print `{"continue":true}`.

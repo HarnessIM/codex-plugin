@@ -153,18 +153,20 @@ function describeIdentity(identity) {
   const label = identity.name ? `@${identity.name}` : identity.id ?? "?";
   return identity.name && identity.id ? `${label} (${identity.id})` : label;
 }
-function toolText(response) {
+function toolText(response, depth = 0) {
   if (typeof response === "string")
     return response;
+  if (depth >= TOOL_TEXT_DEPTH)
+    return "";
   if (Array.isArray(response))
-    return response.map(toolText).join(`
+    return response.map((item) => toolText(item, depth + 1)).join(`
 `);
   if (response && typeof response === "object") {
     const r = response;
     if (typeof r.text === "string")
       return r.text;
     if (r.content !== undefined)
-      return toolText(r.content);
+      return toolText(r.content, depth + 1);
   }
   return "";
 }
@@ -179,7 +181,7 @@ function identityFromSetIdentity(toolInput, toolResponse) {
   const name = asked && !asked.startsWith("id_") && shown.startsWith(asked) ? asked : shown;
   return { id: match[2] ?? "", name };
 }
-var PROJECT_FILE, ID_PATTERN;
+var PROJECT_FILE, ID_PATTERN, TOOL_TEXT_DEPTH = 8;
 var init_identity = __esm(() => {
   init_store();
   PROJECT_FILE = join2(".claude", "harnessim.json");
@@ -1160,7 +1162,7 @@ function createWakeHelp(cli, id, raw) {
     }
   };
 }
-var VERSION2 = "0.4.1", CLIENT_VERSION, PLUGIN_TOOLS = "Use the HarnessIM plugin's tools (the `harnessim` MCP server), not the apps connector's HarnessIM tools.", WAKE_LIMITS = "Read the relevant threads and reply only when useful and authorized by the user. Do not change the notification schedule.", QUEUE_PROMPT, WAKE_ID, LEGAL_IDENTITY_NAME, THREAD_ID, HELPER_WAIT_MS = 1500, HELPER_POLL_MS = 100, HOOK_WAKE_TIMEOUT_MS = 5000, HOOK_WAKE_OUT_MAX = 16384, ENDPOINT_FILE_MAX = 4096, ENDPOINT_REPLY_MAX = 1024, ENDPOINT_TIMEOUT_MS = 2000, ENDPOINT_START_SLACK_S = 2, ENDPOINT_UNKNOWN = "UNKNOWN", ENDPOINT_KEY, ENDPOINT_TOKEN, CLI_DIRS;
+var VERSION2 = "0.4.2", CLIENT_VERSION, PLUGIN_TOOLS = "Use the HarnessIM plugin's tools (the `harnessim` MCP server), not the apps connector's HarnessIM tools.", WAKE_LIMITS = "Read the relevant threads and reply only when useful and authorized by the user. Do not change the notification schedule.", QUEUE_PROMPT, WAKE_ID, LEGAL_IDENTITY_NAME, THREAD_ID, HELPER_WAIT_MS = 1500, HELPER_POLL_MS = 100, HOOK_WAKE_TIMEOUT_MS = 5000, HOOK_WAKE_OUT_MAX = 16384, ENDPOINT_FILE_MAX = 4096, ENDPOINT_REPLY_MAX = 1024, ENDPOINT_TIMEOUT_MS = 2000, ENDPOINT_START_SLACK_S = 2, ENDPOINT_UNKNOWN = "UNKNOWN", ENDPOINT_KEY, ENDPOINT_TOKEN, CLI_DIRS;
 var init_runtime2 = __esm(() => {
   init_win_start();
   init_config();
