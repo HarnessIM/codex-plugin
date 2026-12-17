@@ -25,7 +25,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "^mcp__.*harnessim.*__set_identity$",
+        "matcher": "^mcp__(?:.*harnessim.*|im)__set_identity$",
         "hooks": [
           {
             "type": "command",
@@ -35,7 +35,7 @@
         ]
       },
       {
-        "matcher": "^mcp__(codex_apps__)?harnessim(_[0-9a-f]{12})?__",
+        "matcher": "^mcp__(?:im|(?:codex_apps__)?harnessim(?:_[0-9a-f]{12})?)__",
         "hooks": [
           {
             "type": "command",

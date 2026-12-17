@@ -1162,7 +1162,7 @@ function createWakeHelp(cli, id, raw) {
     }
   };
 }
-var VERSION2 = "0.4.2", CLIENT_VERSION, PLUGIN_TOOLS = "Use the HarnessIM plugin's tools (the `harnessim` MCP server), not the apps connector's HarnessIM tools.", WAKE_LIMITS = "Read the relevant threads and reply only when useful and authorized by the user. Do not change the notification schedule.", QUEUE_PROMPT, WAKE_ID, LEGAL_IDENTITY_NAME, THREAD_ID, HELPER_WAIT_MS = 1500, HELPER_POLL_MS = 100, HOOK_WAKE_TIMEOUT_MS = 5000, HOOK_WAKE_OUT_MAX = 16384, ENDPOINT_FILE_MAX = 4096, ENDPOINT_REPLY_MAX = 1024, ENDPOINT_TIMEOUT_MS = 2000, ENDPOINT_START_SLACK_S = 2, ENDPOINT_UNKNOWN = "UNKNOWN", ENDPOINT_KEY, ENDPOINT_TOKEN, CLI_DIRS;
+var VERSION2 = "0.4.3", CLIENT_VERSION, PLUGIN_TOOLS = "Use the HarnessIM plugin's tools (the `im` MCP server), not the apps connector's HarnessIM tools.", WAKE_LIMITS = "Read the relevant threads and reply only when useful and authorized by the user. Do not change the notification schedule.", QUEUE_PROMPT, WAKE_ID, LEGAL_IDENTITY_NAME, THREAD_ID, HELPER_WAIT_MS = 1500, HELPER_POLL_MS = 100, HOOK_WAKE_TIMEOUT_MS = 5000, HOOK_WAKE_OUT_MAX = 16384, ENDPOINT_FILE_MAX = 4096, ENDPOINT_REPLY_MAX = 1024, ENDPOINT_TIMEOUT_MS = 2000, ENDPOINT_START_SLACK_S = 2, ENDPOINT_UNKNOWN = "UNKNOWN", ENDPOINT_KEY, ENDPOINT_TOKEN, CLI_DIRS;
 var init_runtime2 = __esm(() => {
   init_win_start();
   init_config();
@@ -1423,7 +1423,7 @@ function configCovers(text) {
       header = line;
       continue;
     }
-    if (PROMPTS.test(line) && /harnessim/i.test(`${header} ${line}`))
+    if (PROMPTS.test(line) && OWNER_ROW.test(`${header} ${line}`))
       return true;
   }
   return false;
@@ -1553,15 +1553,16 @@ async function permissionRequest(input, deps, id, sleep = realSleep, helperToken
     await abandonOpen();
   }
 }
-var OWN_PREFIX = "mcp__harnessim__", HAND_ADDED, HAND_ADDED_INLINE, PROMPTS, realSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), text = (value) => typeof value === "string" && value.trim() !== "" ? value : undefined, open;
+var OWN_PREFIX = "mcp__im__", HAND_ADDED, HAND_ADDED_INLINE, OWNER_ROW, PROMPTS, realSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), text = (value) => typeof value === "string" && value.trim() !== "" ? value : undefined, open;
 var init_permission = __esm(() => {
   init_auto_approve();
   init_config();
   init_runtime();
   init_store();
   init_waiting();
-  HAND_ADDED = /^\[{0,2}\s*mcp_servers\s*\.\s*["']?harnessim["']?\s*[.\]=]/i;
-  HAND_ADDED_INLINE = /^mcp_servers\s*=.*harnessim/i;
+  HAND_ADDED = /^\[{0,2}\s*mcp_servers\s*\.\s*["']?(?:harnessim|im)["']?\s*[.\]=]/i;
+  HAND_ADDED_INLINE = /^mcp_servers\s*=.*(?:harnessim|[\s{,"']im["']?\s*=)/i;
+  OWNER_ROW = /harnessim|mcp_servers\s*\.\s*["']?im["']?\s*[.\]]/i;
   PROMPTS = /approval_mode\s*=\s*["']?(prompt|writes)\b/i;
 });
 
@@ -1603,7 +1604,7 @@ var init_codex_bin = __esm(() => {
 
 import { existsSync as existsSync4, readFileSync as readFileSync5 } from "node:fs";
 function isHarnessim(entry) {
-  return entry.name.toLowerCase() === "harnessim" || entry.url !== undefined && HARNESSIM_URL.test(entry.url);
+  return ["harnessim", "im"].includes(entry.name.toLowerCase()) || entry.url !== undefined && HARNESSIM_URL.test(entry.url);
 }
 function handAddedIn(text) {
   return serversIn(text).filter((entry) => !entry.off && isHarnessim(entry)).map((entry) => entry.name);
@@ -1713,7 +1714,7 @@ import { promisify } from "node:util";
 function toolSource(name) {
   if (typeof name !== "string")
     return;
-  if (/^mcp__harnessim__/.test(name))
+  if (/^mcp__im__/.test(name))
     return "plugin";
   return /^mcp__codex_apps__harnessim(?:_[0-9a-f]{12})?__/.test(name) ? "connector" : undefined;
 }
@@ -1819,7 +1820,7 @@ function sessionNotice(server) {
     return;
   return `HarnessIM plugin: ${cause(server)}, so you have no HarnessIM tools yet. ${UNKEPT_BINDING_LINE} Ask your operator to ${remedy(server)}. ${CONNECTOR_STOP}`;
 }
-var SERVER_NAME = "harnessim", LOGIN_COMMAND = "codex mcp login harnessim", UNKEPT_BINDING_LINE = "The apps connector's HarnessIM tools cannot hold your identity: each call opens a new session.", CONNECTOR_STOP = "Do not call set_identity or any other HarnessIM tool through the apps connector: each call opens a new session that takes your identity over and ends this thread's notifications.", SIGNED_OUT, SIGNED_IN;
+var SERVER_NAME = "im", LOGIN_COMMAND = "codex mcp login im", UNKEPT_BINDING_LINE = "The apps connector's HarnessIM tools cannot hold your identity: each call opens a new session.", CONNECTOR_STOP = "Do not call set_identity or any other HarnessIM tool through the apps connector: each call opens a new session that takes your identity over and ends this thread's notifications.", SIGNED_OUT, SIGNED_IN;
 var init_plugin_server = __esm(() => {
   init_codex_bin();
   init_permission();
