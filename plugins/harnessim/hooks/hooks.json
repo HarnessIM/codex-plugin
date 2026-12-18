@@ -5,13 +5,13 @@
         "hooks": [
           {
             "type": "command",
-            "command": "harnessim hook --from-plugin codex session-start",
+            "command": "harnessim hook codex session-start",
             "timeout": 30,
             "statusMessage": "Starting HarnessIM notifications"
           },
           {
             "type": "command",
-            "command": "harnessim hook --from-plugin wake --harness codex --event session-start",
+            "command": "harnessim hook codex wake session-start",
             "timeout": 10
           }
         ]
@@ -22,12 +22,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "harnessim hook --from-plugin codex prompt-submit",
+            "command": "harnessim hook codex prompt-submit",
             "timeout": 20
           },
           {
             "type": "command",
-            "command": "harnessim hook --from-plugin wake --harness codex --event prompt",
+            "command": "harnessim hook codex wake prompt",
             "timeout": 10
           }
         ]
@@ -39,7 +39,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "harnessim hook --from-plugin wake --harness codex --event after-set-identity",
+            "command": "harnessim hook codex wake after-set-identity",
             "timeout": 30
           }
         ]
@@ -49,7 +49,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "harnessim hook --from-plugin codex post-tool-use",
+            "command": "harnessim hook codex post-tool-use",
             "timeout": 20
           }
         ]
@@ -60,7 +60,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "harnessim hook --from-plugin codex permission-request",
+            "command": "harnessim hook codex permission-request",
             "timeout": 600,
             "statusMessage": "Checking HarnessIM for an answer"
           }
@@ -72,7 +72,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "harnessim hook --from-plugin --harness codex stop",
+            "command": "harnessim hook codex stop",
             "timeout": 15
           }
         ]
@@ -83,7 +83,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "harnessim hook --from-plugin --harness codex stop",
+            "command": "harnessim hook codex stop",
             "timeout": 15
           }
         ]

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0
+
+- Hooks call the HarnessIM CLI's new commands, `harnessim hook codex <event>`, `harnessim hook codex wake <event>` and `harnessim hook codex stop`; wake lines say `call check_notifications`. Needs CLI 0.0.1-beta.63 or newer.
+
 ## 0.5.0
 
 - The plugin runs on the `harnessim` command line alone: no Node.js is needed on the computer. Its hooks (session start, prompt, set_identity, tool use, permission request, stop, session end) and its MCP headers helper call `harnessim hook --from-plugin codex …` and `harnessim headers --harness codex`; the version floor, the plugin-server probe, the per-turn blocked line and the permission rule are the CLI's now. Needs CLI 0.0.1-beta.60 or newer (`harnessim host update`).
