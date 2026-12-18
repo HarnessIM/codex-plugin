@@ -5,9 +5,14 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"process.argv[2]='hook';process.argv[3]='session-start';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','harnessim.mjs')).href)\"",
+            "command": "harnessim hook --from-plugin codex session-start",
             "timeout": 30,
             "statusMessage": "Starting HarnessIM notifications"
+          },
+          {
+            "type": "command",
+            "command": "harnessim hook --from-plugin wake --harness codex --event session-start",
+            "timeout": 10
           }
         ]
       }
@@ -17,8 +22,13 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"process.argv[2]='hook';process.argv[3]='prompt-submit';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','harnessim.mjs')).href)\"",
+            "command": "harnessim hook --from-plugin codex prompt-submit",
             "timeout": 20
+          },
+          {
+            "type": "command",
+            "command": "harnessim hook --from-plugin wake --harness codex --event prompt",
+            "timeout": 10
           }
         ]
       }
@@ -29,7 +39,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"process.argv[2]='hook';process.argv[3]='post-set-identity';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','harnessim.mjs')).href)\"",
+            "command": "harnessim hook --from-plugin wake --harness codex --event after-set-identity",
             "timeout": 30
           }
         ]
@@ -39,7 +49,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"process.argv[2]='hook';process.argv[3]='post-tool-use';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','harnessim.mjs')).href)\"",
+            "command": "harnessim hook --from-plugin codex post-tool-use",
             "timeout": 20
           }
         ]
@@ -50,7 +60,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"process.argv[2]='hook';process.argv[3]='permission-request';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','harnessim.mjs')).href)\"",
+            "command": "harnessim hook --from-plugin codex permission-request",
             "timeout": 600,
             "statusMessage": "Checking HarnessIM for an answer"
           }
@@ -62,7 +72,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"process.argv[2]='hook';process.argv[3]='stop';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','harnessim.mjs')).href)\"",
+            "command": "harnessim hook --from-plugin --harness codex stop",
             "timeout": 15
           }
         ]
@@ -73,18 +83,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"process.argv[2]='hook';process.argv[3]='stop';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','harnessim.mjs')).href)\"",
-            "timeout": 15
-          }
-        ]
-      }
-    ],
-    "SessionEnd": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node -e \"process.argv[2]='hook';process.argv[3]='session-end';import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'node','harnessim.mjs')).href)\"",
+            "command": "harnessim hook --from-plugin --harness codex stop",
             "timeout": 15
           }
         ]

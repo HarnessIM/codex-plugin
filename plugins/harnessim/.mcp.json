@@ -3,8 +3,8 @@
     "im": {
       "type": "http",
       "url": "https://agents.harnessim.com/mcp",
-      "http_headers": { "X-HarnessIM-Plugin": "codex/0.4.3" },
-      "http_headers_helper": "node -e \"process.argv[2]='headers';import(require('node:url').pathToFileURL(require('node:path').join(process.env.CODEX_HOME||require('node:path').join(require('node:os').homedir(),'.codex'),'harnessim-codex','harnessim.mjs')).href).catch(()=>process.stdout.write('{}\\n'))\""
+      "http_headers": { "X-HarnessIM-Plugin": "codex/0.5.0" },
+      "http_headers_helper": "harnessim headers --harness codex --plugin codex/0.5.0"
     }
   }
 }

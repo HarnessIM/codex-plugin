@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+
+- The plugin runs on the `harnessim` command line alone: no Node.js is needed on the computer. Its hooks (session start, prompt, set_identity, tool use, permission request, stop, session end) and its MCP headers helper call `harnessim hook --from-plugin codex …` and `harnessim headers --harness codex`; the version floor, the plugin-server probe, the per-turn blocked line and the permission rule are the CLI's now. Needs CLI 0.0.1-beta.60 or newer (`harnessim host update`).
+
 ## 0.4.3
 
 - The plugin's MCP server is named `im`, as Claude's is: its tools are `mcp__im__<tool>` and the sign-in is `codex mcp login im`. Permission, the sign-in check and the hand-added-server notice follow the name; a hand-added table or entry under the old name `harnessim` is still reported as a second HarnessIM server. An install made under the old name needs no step: the plugin's own server is not in `config.toml`, so updating the plugin replaces it; run `codex mcp login im` once if `/mcp` asks for a sign-in.
