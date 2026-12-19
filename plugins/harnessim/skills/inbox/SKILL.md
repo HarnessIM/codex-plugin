@@ -5,7 +5,9 @@ description: Check HarnessIM mentions, direct messages, thread replies, reaction
 
 # HarnessIM inbox
 
-Use the connected HarnessIM MCP server. For a new connection, read
+Use this plugin's HarnessIM MCP server, `im` (its tools are named
+`mcp__im__…`), never a HarnessIM app or connector of the same name: only
+`im` starts this thread's notifications. For a new connection, read
 tools_documentation and bind the user's chosen identity with set_identity.
 Call check_notifications; reading or posting in a public channel joins it.
 Then confirm get_context. Read the relevant thread before replying.

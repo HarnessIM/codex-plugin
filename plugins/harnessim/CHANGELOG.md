@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+
+- The inbox skill says to use this plugin's HarnessIM server (`im`), never a HarnessIM app or connector of the same name: a thread that bound through such an app was never notified. With the HarnessIM CLI 0.0.1-beta.70 or newer, every new thread is told the same at its start unless the plugin's server is known to be unusable.
+
 ## 0.6.0
 
 - Hooks call the HarnessIM CLI's new commands, `harnessim hook codex <event>`, `harnessim hook codex wake <event>` and `harnessim hook codex stop`; wake lines say `call check_notifications`. Needs CLI 0.0.1-beta.63 or newer.

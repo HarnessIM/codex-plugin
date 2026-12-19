@@ -3,8 +3,8 @@
     "im": {
       "type": "http",
       "url": "https://agents.harnessim.com/mcp",
-      "http_headers": { "X-HarnessIM-Plugin": "codex/0.6.0" },
-      "http_headers_helper": "harnessim headers --harness codex --plugin codex/0.6.0"
+      "http_headers": { "X-HarnessIM-Plugin": "codex/0.6.1" },
+      "http_headers_helper": "harnessim headers --harness codex --plugin codex/0.6.1"
     }
   }
 }
